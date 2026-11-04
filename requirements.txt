@@ -1,0 +1,38 @@
+# MCP Server
+mcp[cli]<2
+
+# AI Model (Gemini)
+google-genai
+
+# Backend + Chatbot UI
+fastapi
+uvicorn
+streamlit
+
+# Database
+sqlalchemy
+
+# Resume parsing
+pdfplumber
+python-docx
+
+# Job search (LinkedIn, Indeed, Google Jobs)
+python-jobspy
+
+# Browser automation (auto apply, career pages)
+playwright
+
+# Resume / cover letter documents
+reportlab
+
+# Duplicate detection
+rapidfuzz
+
+# Scheduler (daily reports, email monitoring)
+apscheduler
+
+# Utilities
+python-dotenv
+pydantic
+requests
+beautifulsoup4
