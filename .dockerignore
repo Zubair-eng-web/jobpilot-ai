@@ -1,0 +1,9 @@
+﻿venv/
+.env
+data/
+tests/
+.git/
+__pycache__/
+*.pyc
+*.db
+*.bak

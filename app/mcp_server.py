@@ -235,5 +235,60 @@ async def get_daily_report(hours: int = 24, send_email: bool = False) -> str:
     return await asyncio.to_thread(daily_report.generate_daily_report, hours, send_email)
 
 
+# ---------- GitHub ----------
+@mcp.tool()
+async def github_trending_ai(days: int = 7) -> list:
+    """Pichhle `days` mein bani nayi AI repos (agentic AI, MCP, LLM, automation), stars ke hisaab se.
+    Ye GitHub ka official trending nahi, andaza hai."""
+    from app.services import github_digest
+    return await asyncio.to_thread(github_digest.trending_ai, days)
+
+
+@mcp.tool()
+async def github_discover_ai(days: int = 30) -> list:
+    """AI topics ki mashhoor repos jo pichhle `days` mein active rahi hain."""
+    from app.services import github_discovery
+    return await asyncio.to_thread(github_discovery.discover_ai_repos, days)
+
+
+@mcp.tool()
+async def github_repo_summary(repo: str) -> dict:
+    """Repo ka summary: purpose, technologies, features, stars, license. repo 'owner/repo' shakal mein."""
+    from app.services import github_summary
+    return await asyncio.to_thread(github_summary.summarize_repo, repo)
+
+
+@mcp.tool()
+async def github_download_repo(repo: str, force: bool = False) -> dict:
+    """Public repo ko data/repos mein download karta hai. Code kabhi run nahi hota, sirf files padhne ke liye."""
+    from app.services import github_download
+    return await asyncio.to_thread(github_download.download_repo, repo, force)
+
+
+@mcp.tool()
+async def github_analyze_repo(repo: str, use_ai: bool = True) -> dict:
+    """Repo analyze karta hai: structure, languages, tests/CI/license, secret scan, aur AI notes.
+    Zaroorat par khud download karta hai. Code kabhi run nahi hota."""
+    from app.services import github_analysis
+    result = await asyncio.to_thread(github_analysis.analyze_repo, repo, use_ai)
+    result.pop("tree", None)
+    return result
+
+
+@mcp.tool()
+def github_list_downloaded() -> list:
+    """Wo repos jo data/repos mein download ho chuki hain."""
+    from app.services import github_download
+    return github_download.list_downloaded()
+
+
+@mcp.tool()
+async def github_send_digest(dry_run: bool = True) -> dict:
+    """Nayi AI repos ka digest. Hamesha pehle dry_run=True chalao aur user ko dikhao.
+    dry_run=False (email bhejna) sirf tab jab user is conversation mein clearly haan kahe."""
+    from app.services import github_digest
+    return await asyncio.to_thread(github_digest.send_digest, dry_run)
+
+
 if __name__ == "__main__":
     mcp.run()  # stdio transport

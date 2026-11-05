@@ -41,17 +41,9 @@ python -m app.scheduler   (optional)
 
 
 
-
-
-
-
-
 venv\Scripts\activate
 
 cd E:\MCP_SERVER_AGENT\jobpilot-ai
-
-
-
 
 
 
@@ -61,11 +53,6 @@ cd E:\MCP_SERVER_AGENT\jobpilot-ai
 cd E:\MCP_SERVER_AGENT\jobpilot-ai
 venv\Scripts\activate
 streamlit run ui/chatbot.py
-
-
-
-
-
 
 
 

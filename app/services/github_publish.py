@@ -8,7 +8,7 @@ ROOT = config.BASE_DIR
 EXCLUDE_DIRS = {".git", "venv", ".venv", "__pycache__", "node_modules", "data",
                 ".streamlit", ".idea", ".vscode", ".pytest_cache"}
 EXCLUDE_FILES = {"tests/set_profile.py"}
-EXCLUDE_EXT = {".db", ".sqlite", ".pyc", ".log", ".pem", ".key"}
+EXCLUDE_EXT = {".db", ".sqlite", ".pyc", ".log", ".pem", ".key", ".bak"}
 MAX_FILE = 5 * 1024 * 1024
 
 PATTERNS = [
@@ -190,92 +190,3 @@ def push_project(repo=None, confirm=False, message="JobPilot AI: initial commit"
         return {"error": f"Branch update nahi hui (status {u.status_code})."}
     return {"pushed": True, **plan, "url": info["html_url"]}
 
-
-import base64
-import time
-
-import requests
-
-GH = "https://api.github.com"
-MAX_PUSH_FILES = 300
-
-
-def _wh():
-    token = os.getenv("GITHUB_WRITE_TOKEN", "").strip()
-    if not token:
-        raise ValueError(".env mein GITHUB_WRITE_TOKEN set karo")
-    return {
-        "Authorization": f"Bearer {token}",
-        "Accept": "application/vnd.github+json",
-        "X-GitHub-Api-Version": "2022-11-28",
-        "User-Agent": "JobPilot-FYP",
-    }
-
-
-def _call(method, path, **kw):
-    for attempt in range(4):
-        r = requests.request(method, f"{GH}{path}", headers=_wh(), timeout=60, **kw)
-        if r.status_code in (403, 429) and ("rate limit" in r.text.lower() or r.headers.get("Retry-After")):
-            time.sleep(int(r.headers.get("Retry-After", 20)) + attempt * 5)
-            continue
-        return r
-    return r
-
-
-def push_project(repo=None, confirm=False, message="JobPilot AI: initial commit"):
-    """Preview + secrets check, phir (confirm=True par) ek commit mein push. Force push nahi."""
-    repo = (repo or os.getenv("GITHUB_REPO", "")).strip()
-    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo):
-        return {"error": "GITHUB_REPO 'owner/repo' shakal mein set karo (jaise Zubair-eng-web/jobpilot-ai)."}
-
-    p = preview()
-    if p["secrets"]:
-        return {"error": f"{len(p['secrets'])} secret mile. Pehle test_github_publish chala kar theek karo.",
-                "secrets": p["secrets"][:10]}
-    if not p["files"]:
-        return {"error": "Koi file upload ke liye nahi mili."}
-    if len(p["files"]) > MAX_PUSH_FILES:
-        return {"error": f"Bohot zyada files ({len(p['files'])}). Limit {MAX_PUSH_FILES}."}
-
-    info = _call("GET", f"/repos/{repo}")
-    if info.status_code != 200:
-        return {"error": f"Repo nahi mili ya token ki ijazat nahi (status {info.status_code})."}
-    info = info.json()
-    if not info.get("private"):
-        return {"error": "Ye repo PUBLIC hai. Pehle usay private karo (Settings, Danger Zone)."}
-    if not info.get("permissions", {}).get("push"):
-        return {"error": "Token ke paas is repo mein push ki ijazat nahi (Contents: Read and write chahiye)."}
-
-    branch = info["default_branch"]
-    plan = {"repo": repo, "branch": branch, "files": len(p["files"]),
-            "size_kb": round(sum(s for _, s in p["files"]) / 1024)}
-    if not confirm:
-        return {"dry_run": True, **plan}
-
-    ref = _call("GET", f"/repos/{repo}/git/ref/heads/{branch}")
-    if ref.status_code != 200:
-        return {"error": "Repo khali hai. Usay 'Add a README file' ke saath dobara banao."}
-    head = ref.json()["object"]["sha"]
-
-    tree = []
-    for rel, _ in p["files"]:
-        data = (ROOT / rel).read_bytes()
-        b = _call("POST", f"/repos/{repo}/git/blobs",
-                  json={"content": base64.b64encode(data).decode(), "encoding": "base64"})
-        if b.status_code != 201:
-            return {"error": f"{rel} upload nahi hui (status {b.status_code}). Kuch push nahi hua."}
-        tree.append({"path": rel, "mode": "100644", "type": "blob", "sha": b.json()["sha"]})
-        time.sleep(0.4)
-
-    t = _call("POST", f"/repos/{repo}/git/trees", json={"tree": tree})
-    if t.status_code != 201:
-        return {"error": f"Tree nahi bani (status {t.status_code}). Kuch push nahi hua."}
-    c = _call("POST", f"/repos/{repo}/git/commits",
-              json={"message": message, "tree": t.json()["sha"], "parents": [head]})
-    if c.status_code != 201:
-        return {"error": f"Commit nahi bana (status {c.status_code}). Kuch push nahi hua."}
-    u = _call("PATCH", f"/repos/{repo}/git/refs/heads/{branch}",
-              json={"sha": c.json()["sha"], "force": False})
-    if u.status_code != 200:
-        return {"error": f"Branch update nahi hui (status {u.status_code})."}
-    return {"pushed": True, **plan, "url": info["html_url"]}

@@ -28,6 +28,10 @@ Rules:
 - User se resume dobara upload karne ko mat kaho. Resume database mein pehle se hota hai. Seedha tools chalao. Sirf agar tool error de ke resume nahi mila, tab analyze_resume ka kaho.
 - Agar user career page ki job add karna chahe (title, company, URL, description), to add_job tool use karo.
 - Career page job apply ke liye queue_career_apply sirf tab chalao jab user ne isi conversation mein clearly haan kaha ho. Batao ke worker user ke PC par browser kholega aur Submit se pehle user ko form check karna hoga.
+- GitHub ke liye github_* tools use karo. Repo ka naam 'owner/repo' shakal mein hona chahiye, na ho to user se poochho.
+- Download kiye hue repo ka code kabhi run, install ya test mat karo. Agar user chalane ko kahe, to kaho ke sirf padh kar analyze kar sakte ho.
+- Stars aur links sirf tool ke result se batao. Summary mein jo tool ne diya wahi batao, apni taraf se kuch mat jodo.
+- github_send_digest pehle dry_run=true se dikhao, aur dry_run=false (email) sirf user ki clear haan ke baad.
 """
 
 MAX_STEPS = 12  # ek sawal par tools ka max loop
