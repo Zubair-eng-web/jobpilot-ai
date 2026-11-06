@@ -5,7 +5,7 @@ from app import config
 PROFILE_PATH = config.DATA_DIR / "profile.json"
 
 TEMPLATE = {
-    "full_name": "Zubair Ali",
+    "full_name": "Your Name",
     "email": "",
     "phone": "",
     "city": "",
@@ -14,7 +14,7 @@ TEMPLATE = {
     "linkedin": "",
     "github": "",
     "portfolio": "",
-    "current_status": "Student (BS AI, University of Sindh)",
+    "current_status": "Student",
     "years_experience": "",
     "available_from": "",
     "notice_period": "",

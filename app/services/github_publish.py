@@ -136,7 +136,7 @@ def push_project(repo=None, confirm=False, message="JobPilot AI: initial commit"
     """Preview + secrets check, phir (confirm=True par) ek commit mein push. Force push nahi."""
     repo = (repo or os.getenv("GITHUB_REPO", "")).strip()
     if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo):
-        return {"error": "GITHUB_REPO 'owner/repo' shakal mein set karo (jaise Zubair-eng-web/jobpilot-ai)."}
+        return {"error": "GITHUB_REPO 'owner/repo' shakal mein set karo (jaise owner/jobpilot-ai)."}
 
     p = preview()
     if p["secrets"]:

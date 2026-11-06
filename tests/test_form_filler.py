@@ -54,8 +54,8 @@ with (
         page.set_content(html)
         result = fill_form(page, job)
 
-        assert page.locator("#a").input_value() == "Zubair Ali"
-        assert page.locator("#b").input_value() == "Lashari"
+        assert page.locator("#a").input_value() == "Test"
+        assert page.locator("#b").input_value() == "User"
         assert page.locator("#c").input_value() == "candidate@example.com"
         assert page.locator("#d").input_value() == "+920001234567"
         assert page.locator("#e").input_value() == "Hyderabad"

@@ -41,7 +41,7 @@ def find_contact_emails(text):
 
 
 def _candidate_name(resume):
-    """Resume ki pehli line se naam (jaise 'Zubair Ali')."""
+    """Resume ki pehli line se naam (jaise 'Ali Khan')."""
     for line in (resume["raw_text"] or "").splitlines():
         if line.strip():
             return line.strip()
