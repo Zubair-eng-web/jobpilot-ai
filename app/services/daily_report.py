@@ -14,7 +14,7 @@ def build_report_data(hours=24):
     with session_scope() as db:
         new_jobs = (
             db.query(Job)
-            .filter(Job.created_at >= since)
+            .filter(Job.created_at >= since, Job.match_score >= 0)
             .order_by(Job.match_score.desc())
             .all()
         )

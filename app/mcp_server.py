@@ -290,5 +290,132 @@ async def github_send_digest(dry_run: bool = True) -> dict:
     return await asyncio.to_thread(github_digest.send_digest, dry_run)
 
 
+# ---------- Job alerts aur platforms ----------
+@mcp.tool()
+async def alert_reader_run(dry_run: bool = True, since_days: int = 3) -> dict:
+    """Platforms (LinkedIn, Indeed, Glassdoor, Rozee, Mustakbil, Wellfound, Remotive) ki alert emails se
+    nayi relevant jobs nikalta hai (title filter ke baad). Hamesha pehle dry_run=True chalao aur user ko dikhao.
+    dry_run=False jobs save karta hai aur email bhejta hai: sirf user ki clear haan ke baad.
+    Ye rough relevance hai (sirf title), asli match score nahi."""
+    from app.services import alert_reader
+    res = await asyncio.to_thread(alert_reader.run_alert_reader, since_days, dry_run)
+    res.pop("text", None)  # is mein tracking links hote hain, model ko nahi bhejte
+    return res
+
+
+@mcp.tool()
+def list_alert_jobs(limit: int = 20) -> list:
+    """Alert emails se aayi saved jobs (asli score nahi). Links tracking codes ke bina diye jate hain."""
+    from app.services import alert_reader
+    from app.services.platforms import safe_link
+    jobs = alert_reader.list_alert_jobs(limit)
+    for j in jobs:
+        j["url"] = safe_link(j["url"])
+    return jobs
+
+
+@mcp.tool()
+def list_job_platforms() -> dict:
+    """Wo job platforms jin ki alert emails padhi jati hain (sender aur link domains)."""
+    from app.services import platforms
+    return platforms.list_platforms()
+
+
+@mcp.tool()
+def add_job_platform(name: str, sender_domains: str, link_domains: str = "") -> dict:
+    """Naya job platform add karta hai. sender_domains = email bhejne wale domain, comma se alag
+    (jaise 'rozee.pk'). Sirf alert emails padhne ke liye. Is platform ki jobs par auto-apply kabhi nahi hota."""
+    from app.services import platforms
+    try:
+        return platforms.add_platform(
+            name,
+            [d for d in sender_domains.split(",") if d.strip()],
+            [d for d in link_domains.split(",") if d.strip()] or None,
+        )
+    except ValueError as e:
+        return {"error": str(e)}
+
+
+
+# ---------- New features: filters, expiry, follow-up ----------
+@mcp.tool()
+async def search_jobs_filtered(
+    remote: bool = False,
+    onsite: bool = False,
+    internship: bool = False,
+    international: bool = False,
+    keyword: str = "",
+    min_score: int = -1,
+    limit: int = 20,
+) -> dict:
+    """Saved jobs ko filter karta hai: remote, onsite, internship, international, keyword, min_score.
+    False ka matlab 'ye filter mat lagao'. min_score=-1 ka matlab score filter nahi. Expired jobs hide hoti hain."""
+    from app.services import job_filters
+
+    def _run():
+        return job_filters.search(
+            remote=True if remote else None,
+            onsite=True if onsite else None,
+            internship=True if internship else None,
+            international=True if international else None,
+            keyword=keyword,
+            min_score=None if min_score < 0 else min_score,
+            limit=limit,
+        )
+
+    jobs = await asyncio.to_thread(_run)
+    return {"count": len(jobs), "jobs": jobs}
+
+
+@mcp.tool()
+async def check_expired_jobs(limit: int = 30, mark: bool = True) -> dict:
+    """Saved jobs ke links check karta hai aur band/expired jobs mark karta hai.
+    Indeed, LinkedIn, Glassdoor jaise platforms skip hote hain. Applied jobs ko nahi chhuta."""
+    from app.services import expiry
+
+    results = await asyncio.to_thread(expiry.scan_jobs, limit, mark)
+    expired = [r for r in results if r["state"] == "expired"]
+    return {"checked": len(results), "expired_count": len(expired), "expired": expired}
+
+
+@mcp.tool()
+async def list_stale_applications(days: int = 7) -> dict:
+    """Wo applications jin par 'days' din se koi jawab nahi aaya (follow-up ke liye)."""
+    from app.services import followup
+
+    rows = await asyncio.to_thread(followup.find_stale, days)
+    return {"count": len(rows), "applications": rows}
+
+
+@mcp.tool()
+async def generate_followup_email(job_id: int) -> dict:
+    """Job ke liye follow-up email ka draft banata hai. Sirf draft, kabhi khud send nahi hota."""
+    from app.services import followup
+
+    return await asyncio.to_thread(followup.generate_followup, job_id)
+
+
+
+# ---------- GitHub: create private repo ----------
+@mcp.tool()
+async def create_github_repo(name: str, description: str = "", confirm: bool = False) -> dict:
+    """GitHub par naya PRIVATE repo banata hai (public kabhi nahi). confirm=False par sirf preview deta hai.
+    User ki saaf ijazat ke baad hi confirm=True karo."""
+    from app.services import github_create
+
+    return await asyncio.to_thread(github_create.create_private_repo, name, description, confirm)
+
+
+
+# ---------- GitHub: read-only bug scan ----------
+@mcp.tool()
+async def github_scan_repo(repo: str, use_ai: bool = False) -> dict:
+    """Download ki hui repo ko sirf PADH kar scan karta hai (secrets, eval/exec, shell=True, bare except, TODO).
+    Code kabhi run nahi hota. repo 'owner/repo' shakal mein. use_ai=True par Gemini findings ka short review deta hai."""
+    from app.services import github_bugscan
+
+    return await asyncio.to_thread(github_bugscan.scan_repo, repo, use_ai)
+
+
 if __name__ == "__main__":
     mcp.run()  # stdio transport

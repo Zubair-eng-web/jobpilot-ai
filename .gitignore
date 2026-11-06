@@ -3,3 +3,5 @@ data/processed_emails.txt
 venv/
 data/
 __pycache__/
+
+*.bak*

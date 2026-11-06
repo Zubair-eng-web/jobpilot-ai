@@ -1,0 +1,46 @@
+﻿# ---------- Job alerts aur platforms ----------
+@mcp.tool()
+async def alert_reader_run(dry_run: bool = True, since_days: int = 3) -> dict:
+    """Platforms (LinkedIn, Indeed, Glassdoor, Rozee, Mustakbil, Wellfound, Remotive) ki alert emails se
+    nayi relevant jobs nikalta hai (title filter ke baad). Hamesha pehle dry_run=True chalao aur user ko dikhao.
+    dry_run=False jobs save karta hai aur email bhejta hai: sirf user ki clear haan ke baad.
+    Ye rough relevance hai (sirf title), asli match score nahi."""
+    from app.services import alert_reader
+    res = await asyncio.to_thread(alert_reader.run_alert_reader, since_days, dry_run)
+    res.pop("text", None)  # is mein tracking links hote hain, model ko nahi bhejte
+    return res
+
+
+@mcp.tool()
+def list_alert_jobs(limit: int = 20) -> list:
+    """Alert emails se aayi saved jobs (asli score nahi). Links tracking codes ke bina diye jate hain."""
+    from app.services import alert_reader
+    from app.services.platforms import safe_link
+    jobs = alert_reader.list_alert_jobs(limit)
+    for j in jobs:
+        j["url"] = safe_link(j["url"])
+    return jobs
+
+
+@mcp.tool()
+def list_job_platforms() -> dict:
+    """Wo job platforms jin ki alert emails padhi jati hain (sender aur link domains)."""
+    from app.services import platforms
+    return platforms.list_platforms()
+
+
+@mcp.tool()
+def add_job_platform(name: str, sender_domains: str, link_domains: str = "") -> dict:
+    """Naya job platform add karta hai. sender_domains = email bhejne wale domain, comma se alag
+    (jaise 'rozee.pk'). Sirf alert emails padhne ke liye. Is platform ki jobs par auto-apply kabhi nahi hota."""
+    from app.services import platforms
+    try:
+        return platforms.add_platform(
+            name,
+            [d for d in sender_domains.split(",") if d.strip()],
+            [d for d in link_domains.split(",") if d.strip()] or None,
+        )
+    except ValueError as e:
+        return {"error": str(e)}
+
+

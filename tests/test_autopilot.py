@@ -13,7 +13,7 @@ config.AUTOPILOT_ALLOW_AI_TEXT = False
 good_job = {"score": 90, "description": "x" * 500}
 ok_result = {"filled": [("Email", "profile")], "unresolved": []}
 profile = {"email": "a@b.com", "phone": "+92300"}
-resume = "Zubair Ali Lashari ... NexusBerry"
+resume = "Test User ... NexusBerry"
 
 cases = {
     "sab theek": (good_job, ok_result, resume, profile),

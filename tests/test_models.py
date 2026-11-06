@@ -1,3 +1,5 @@
+import uuid
+_UNIQ_URL = 'https://example.com/job/' + uuid.uuid4().hex
 from app.database import init_db, session_scope
 from app.models import Job, Application
 
@@ -9,7 +11,7 @@ with session_scope() as db:
         company="Test Co",
         location="Remote",
         site="linkedin",
-        job_url="https://example.com/job/1",
+        job_url=_UNIQ_URL,
         description="Python, SQL",
         match_score=85,
     )

@@ -28,7 +28,7 @@ job = {
     "description": "React, JavaScript",
 }
 profile = {
-    "full_name": "Zubair Ali Lashari",
+    "full_name": "Test User",
     "email": "candidate@example.com",
     "phone": "+920001234567",
     "city": "Hyderabad",

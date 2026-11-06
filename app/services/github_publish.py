@@ -59,7 +59,7 @@ def collect_files():
             p = Path(dirpath) / fn
             rel = p.relative_to(ROOT).as_posix()
             if (fn.lower().startswith(".env") or rel in EXCLUDE_FILES
-                    or p.suffix.lower() in EXCLUDE_EXT):
+                    or p.suffix.lower() in EXCLUDE_EXT or '.bak' in fn.lower()):
                 excluded["files"] += 1
                 continue
             try:

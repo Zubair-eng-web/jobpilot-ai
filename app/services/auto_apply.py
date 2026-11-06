@@ -10,7 +10,8 @@ from app.services import human_in_loop, tracker
 from app.services.document_generator import generate_documents
 from app.services.duplicate_detector import is_duplicate
 
-RESTRICTED_SITES = ("indeed.com", "linkedin.com", "glassdoor.com", "remotive.com")
+RESTRICTED_SITES = ("indeed.com", "linkedin.com", "glassdoor.com", "remotive.com",
+                    "rozee.pk", "mustakbil.com", "wellfound.com", "angel.co")
 APPLY_TEXTS = ["Easy Apply", "Apply now", "Apply"]
 SUBMIT_TEXTS = ["Submit application", "Submit", "Send application"]
 SUCCESS_WORDS = [
@@ -29,7 +30,14 @@ LOGIN_WORDS = ["sign in", "log in", "login"]
 def is_restricted(job_url):
     """Indeed/LinkedIn par automated apply ToS ke against hai."""
     url = (job_url or "").lower()
-    return any(site in url for site in RESTRICTED_SITES)
+    if any(site in url for site in RESTRICTED_SITES):
+        return True
+    try:  # alert platforms (platforms.json) sirf discovery hain, apply nahi
+        from app.services.platforms import load_platforms
+
+        return any(d in url for cfg in load_platforms().values() for d in cfg["link_domains"])
+    except Exception:
+        return False
 
 
 def applied_today():
