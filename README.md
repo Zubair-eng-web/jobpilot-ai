@@ -251,6 +251,13 @@ cd E:\MCP_SERVER_AGENT\jobpilot-ai
 python -m venv venv
 .\venv\Scripts\Activate.ps1
 
+
+
+streamlit run ui/chatbot.py
+
+
+
+
 ## Update 2026-11-07
 Added and wired as MCP tools (search_jobs_filtered, check_expired_jobs, list_stale_applications, generate_followup_email, create_github_repo):
 - Advanced job filters: remote, onsite, internship, international (app/services/job_filters.py)
