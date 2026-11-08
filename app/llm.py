@@ -76,3 +76,27 @@ def generate_json(prompt, system_instruction=None, temperature=0.2, retries=3):
             time.sleep(wait)
 
     raise RuntimeError(f"Gemini JSON call fail ho gayi: {last_error}")
+
+
+# ---- runtime key override (added) ----
+_orig_get_client = get_client
+_client_cache = {}
+
+
+def get_client():
+    try:
+        from app.services.secrets_store import get_secret
+
+        key = get_secret("GEMINI_API_KEY")
+    except Exception:
+        key = None
+    if not key:
+        return _orig_get_client()
+    c = _client_cache.get(key)
+    if c is None:
+        from google import genai
+
+        _client_cache.clear()
+        c = genai.Client(api_key=key)
+        _client_cache[key] = c
+    return c

@@ -53,13 +53,14 @@ if not config.AUTO_APPLY_ENABLED:
 check("Indeed guard", is_restricted("https://pk.indeed.com/viewjob?jk=1"))
 check("EMAIL_APPLY_ENABLED band hai", config.EMAIL_APPLY_ENABLED is False)
 check("AUTOPILOT_ENABLED band hai", config.AUTOPILOT_ENABLED is False)
+check("FOLLOWUP_SEND_ENABLED band hai", os.getenv("FOLLOWUP_SEND_ENABLED", "false").lower() != "true")
 
 # 5. MCP tools (ye aakhir mein, kyunki ye print ko stderr par bhej deta hai)
 from app.mcp_server import mcp
 
 tools = asyncio.run(mcp.list_tools())
 names = [t.name for t in tools]
-check("MCP tools", len(tools) == 33, f"({len(tools)}/33)")
+check("MCP tools", len(tools) == 37, f"({len(tools)}/37)")
 check("add_job tool", "add_job" in names)
 check("apply_job_by_email tool", "apply_job_by_email" in names)
 check("queue_career_apply tool", "queue_career_apply" in names)

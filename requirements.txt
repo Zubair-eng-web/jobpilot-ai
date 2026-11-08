@@ -39,3 +39,6 @@ beautifulsoup4
 
 # Postgres (Neon)
 psycopg[binary]
+
+# Encrypted key storage
+cryptography

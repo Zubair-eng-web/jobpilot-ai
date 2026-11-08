@@ -67,6 +67,11 @@ def get_runner():
     return AgentRunner()
 
 
+try:
+    from app.services import secrets_store as _sec
+    _sec.apply_to_environ()
+except Exception:
+    pass
 runner = get_runner()
 
 if "messages" not in st.session_state:
@@ -138,6 +143,9 @@ with st.sidebar:
 # ---------------- Chat ----------------
 st.title("🧭 JobPilot AI")
 
+if st.session_state.get("key_problem"):
+    render_key_panel(compact=False)
+
 for m in st.session_state.messages:
     with st.chat_message(m["role"]):
         st.markdown(m["content"])
@@ -156,6 +164,8 @@ if prompt:
                 reply = runner.chat(prompt)
             except Exception as e:
                 reply = f"Error aaya: {e}"
+                if looks_like_key_error(e):
+                    st.session_state.key_problem = True
         st.markdown(reply)
     st.session_state.messages.append({"role": "assistant", "content": reply})
     st.rerun()

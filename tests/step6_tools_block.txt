@@ -1,0 +1,42 @@
+﻿# ---------- Follow-up emails ----------
+@mcp.tool()
+def followups_due(days: int = 7) -> list:
+    """Wo applications (status Applied) jin par `days` din se koi jawab ya activity nahi. Follow-up ka waqt."""
+    from app.services import followup
+    return followup.due_followups(days)
+
+
+@mcp.tool()
+async def draft_followup_email(application_id: int, kind: str = "applied") -> dict:
+    """Follow-up email ka draft (subject aur body), sirf application ke facts se.
+    kind: applied / interview_thanks / rejection_feedback. Ye sirf draft hai, kuch bheja nahi jata."""
+    from app.services import followup
+    try:
+        return await asyncio.to_thread(followup.draft_followup, application_id, kind)
+    except ValueError as e:
+        return {"error": str(e)}
+
+
+@mcp.tool()
+def send_followup_email(
+    application_id: int, subject: str, body: str, to_email: str, dry_run: bool = True
+) -> dict:
+    """Follow-up email bhejta hai. Hamesha pehle dry_run=True chalao aur user ko draft dikhao.
+    dry_run=False sirf user ki clear haan ke baad. Real send sirf usi address par hota hai jo apply ke waqt use hua tha."""
+    from app.services import followup
+    try:
+        return followup.send_followup(application_id, subject, body, to_email, dry_run)
+    except ValueError as e:
+        return {"error": str(e)}
+
+
+@mcp.tool()
+def mark_followup_done(application_id: int, note: str = "user ne khud bheja") -> dict:
+    """Follow-up ho chuka hai (user ne khud bheja) to mark karta hai, taake dobara reminder na aaye."""
+    from app.services import followup
+    try:
+        return followup.mark_followup_done(application_id, note)
+    except ValueError as e:
+        return {"error": str(e)}
+
+

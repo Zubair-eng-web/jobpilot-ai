@@ -2,7 +2,7 @@ JobPilot AI
 
 An AI career agent built with an MCP server and Gemini. It reads your resume, finds jobs, scores them, writes tailored CVs and cover letters, and applies only with your approval. You control it from a chatbot.
 
-Last updated: 2026-11-07
+Last updated: 2026-11-09
 
 What works today
 Area	What it does
@@ -17,7 +17,7 @@ Extras	Interview prep, duplicate detection, form filler with an answer bank (pro
 Alerts	Reads job-alert emails (Glassdoor, Indeed, Wellfound, Remotive; LinkedIn, Rozee, Mustakbil ready) and runs daily
 GitHub agent	Trending and AI repos, summaries, safe ZIP download (code is never run), analysis, daily digest, safe private push
 
-The agent has 33 MCP tools. Data lives in Neon Postgres (SQLite works as a fallback).
+The agent has 39 MCP tools. Data lives in Neon Postgres (SQLite works as a fallback).
 
 Status
 
@@ -33,9 +33,15 @@ LinkedIn, Rozee and Mustakbil alert emails (no emails seen yet, so the parser is
 
 Still to do:
 
-Complete the real resume and profile.json (autopilot refuses to run while the [TEMP] line is in the resume)
-GitHub: download private repos, real bug detection
-FYP report: architecture diagram, ethics section, test results, demo script
+- Complete the real resume and profile.json (autopilot refuses to run while the [TEMP] line is in the resume)
+- Verify Render deployment (set SECRETS_KEY, CANDIDATE_NAME, APP_PASSWORD)
+- Verify the online API key panel on Render
+- GitHub: download private repos
+- Verify email monitor, career-page apply and autopilot on real data
+- Tune LinkedIn, Rozee and Mustakbil alert parsers
+- Move data/expired_jobs.json into the database (Render disk is temporary)
+- FYP: screenshots, name and supervisor on the cover, final PDF
+
 Steps log
 Environment, libraries, folder structure
 Config and Gemini wrapper (with retries)
@@ -74,7 +80,7 @@ CAPTCHA and bot detection are never bypassed. The agent stops and asks you.
 The form filler never guesses. Unknown answers become a task for you. It never fills CNIC, passport, bank or password fields.
 Resume tailoring never invents skills, experience or dates.
 Downloaded GitHub code is read only, never run. Push to GitHub scans for secrets first and refuses public repos.
-Secrets live only in .env (never committed). Alert-email links carry account codes, so they are never sent to the model.
+Secrets live in .env or in the encrypted app_secrets table (never committed, never shown in full). Alert-email links carry account codes, so they are never sent to the model.
 Setup
 python -m venv venv
 venv\Scripts\activate
@@ -100,12 +106,28 @@ Alert emails give only a title and a link, so their relevance is a rough guess. 
 Folder structure
 ```text
 jobpilot-ai/
+|-- .dockerignore
+|-- .env
+|-- .gitignore
+|-- .streamlit/
+|   `-- config.toml
+|-- Dockerfile
+|-- README.md
 |-- app/
+|   |-- __init__.py
+|   |-- agent.py
+|   |-- clip_server.py
+|   |-- config.py
+|   |-- database.py
+|   |-- llm.py
+|   |-- mcp_server.py
+|   |-- models.py
+|   |-- scheduler.py
 |   |-- services/
+|   |   |-- __init__.py
+|   |   |-- _compat.py
 |   |   |-- alert_reader.py
-|   |   |-- alert_reader.py.bak
 |   |   |-- auto_apply.py
-|   |   |-- auto_apply.py.bak
 |   |   |-- career_apply.py
 |   |   |-- daily_report.py
 |   |   |-- discovery.py
@@ -113,147 +135,54 @@ jobpilot-ai/
 |   |   |-- duplicate_detector.py
 |   |   |-- email_apply.py
 |   |   |-- email_monitor.py
+|   |   |-- expiry.py
+|   |   |-- followup.py
 |   |   |-- form_filler.py
 |   |   |-- github_analysis.py
+|   |   |-- github_bugscan.py
 |   |   |-- github_client.py
+|   |   |-- github_create.py
 |   |   |-- github_digest.py
 |   |   |-- github_discovery.py
 |   |   |-- github_download.py
 |   |   |-- github_publish.py
-|   |   |-- github_publish.py.bak
 |   |   |-- github_summary.py
 |   |   |-- human_in_loop.py
 |   |   |-- interview_prep.py
+|   |   |-- job_filters.py
 |   |   |-- job_matcher.py
 |   |   |-- job_search.py
 |   |   |-- notifications.py
 |   |   |-- platforms.py
-|   |   |-- platforms.py.bak
 |   |   |-- profile.py
 |   |   |-- resume_analyzer.py
-|   |   |-- tracker.py
-|   |   `-- __init__.py
-|   |-- agent.py
-|   |-- agent.py.bak
-|   |-- clip_server.py
-|   |-- config.py
-|   |-- database.py
-|   |-- llm.py
-|   |-- mcp_server.py
-|   |-- mcp_server.py.bak
-|   |-- models.py
-|   |-- scheduler.py
-|   |-- scheduler.py.bak
-|   |-- worker.py
-|   `-- __init__.py
-|-- data/
-|   |-- generated/
-|   |-- repos/
-|   |-- uploads/
-|   |-- github_seen.json
-|   |-- jobpilot.db
-|   |-- jobpilot_button.html
-|   |-- platforms.json
-|   |-- processed_emails.txt
-|   |-- profile.json
-|   `-- sources.json
-|-- tests/
-|   |-- .gitkeep
-|   |-- add_answer.py
-|   |-- add_github_tools.py
-|   |-- alert_status.py
-|   |-- check_profile.py
-|   |-- clean_alert_jobs.py
-|   |-- cleanup_fake_job.py
-|   |-- cleanup_job14.py
-|   |-- cleanup_junk_jobs.py
-|   |-- cleanup_test_data.py
-|   |-- clip_server_smoke.py
-|   |-- copy_to_neon.py
-|   |-- create_neon_tables.py
-|   |-- dedupe_publish.py
-|   |-- diagnose_alerts.py
-|   |-- diagnose_alerts2.py
-|   |-- diagnose_alerts3.py
-|   |-- diagnose_cse.py
-|   |-- diagnose_discovery.py
-|   |-- exclude_bak.py
-|   |-- github_tools_block.txt
-|   |-- health_check.py
-|   |-- health_check.py.bak
-|   |-- list_alert_senders.py
-|   |-- make_button.py
-|   |-- patch_alert_reader.py
-|   |-- patch_daily_report.py
-|   |-- patch_parser.py
-|   |-- patch_search_pages.py
-|   |-- patch_step4.py
-|   |-- restrict_platforms.py
-|   |-- set_profile.py
-|   |-- step4_tools_block.txt
-|   |-- test_agent.py
-|   |-- test_alert_reader.py
-|   |-- test_auto_apply.py
-|   |-- test_autopilot.py
-|   |-- test_block_handler.py
-|   |-- test_career_apply.py
-|   |-- test_clip_server.py
-|   |-- test_config.py
-|   |-- test_daily_report.py
-|   |-- test_database.py
-|   |-- test_discovery.py
-|   |-- test_document_generator.py
-|   |-- test_duplicate_detector.py
-|   |-- test_email_apply.py
-|   |-- test_email_apply_self.py
-|   |-- test_email_monitor.py
-|   |-- test_form_filler.py
-|   |-- test_github.py
-|   |-- test_github_analysis.py
-|   |-- test_github_digest.py
-|   |-- test_github_discovery.py
-|   |-- test_github_download.py
-|   |-- test_github_publish.py
-|   |-- test_github_push.py
-|   |-- test_github_summary.py
-|   |-- test_human_in_loop.py
-|   |-- test_interview_prep.py
-|   |-- test_job_matcher.py
-|   |-- test_job_search.py
-|   |-- test_llm.py
-|   |-- test_mcp_server.py
-|   |-- test_models.py
-|   |-- test_notifications.py
-|   |-- test_platforms.py
-|   |-- test_postgres.py
-|   |-- test_real_apply.py
-|   |-- test_resume_analyzer.py
-|   |-- test_scheduler.py
-|   |-- test_search_direct.py
-|   `-- test_tracker.py
-|-- ui/
-|   `-- chatbot.py
-|-- .dockerignore
-|-- .gitignore
-|-- Dockerfile
-|-- README.md
+|   |   |-- secrets_store.py
+|   |   `-- tracker.py
+|   `-- worker.py
+|-- docs/
+|   |-- ARCHITECTURE.md
+|   |-- CONCLUSION_FUTURE_WORK.md
+|   |-- DEMO_SCRIPT.md
+|   |-- ETHICS.md
+|   |-- FYP_REPORT.docx
+|   |-- FYP_REPORT.md
+|   |-- SCREENSHOTS_CHECKLIST.md
+|   |-- TEST_RESULTS.md
+|   |-- architecture.png
+|   `-- diagram.mmd
 |-- requirements.txt
 |-- setup_structure.py
-`-- test_setup.py
+|-- test_setup.py
+|-- tests/ (86 test and helper scripts)
+`-- ui/
+    |-- __init__.py
+    |-- chatbot.py
+    |-- key_panel.py
+    `-- theme.py
+data/ is local only (profile.json, sources.json, platforms.json, uploads, generated files)
 ```
 
 
-
-
-
-
-cd E:\MCP_SERVER_AGENT\jobpilot-ai
-python -m venv venv
-.\venv\Scripts\Activate.ps1
-
-
-
-streamlit run ui/chatbot.py
 
 
 
@@ -274,3 +203,10 @@ Added and wired as MCP tools (search_jobs_filtered, check_expired_jobs, list_sta
 - Render: set CANDIDATE_NAME env var (profile.json is not in the image)
 - GitHub read-only bug scan (github_scan_repo, app/services/github_bugscan.py): pattern scan, secrets masked, code never run
 - Merged report: docs/FYP_REPORT.md (rebuild after tests with the report script)
+
+## Update 2026-11-09
+- New UI: hacker-style terminal theme (ui/theme.py, .streamlit/config.toml) with read-only quick actions and live safety status chips
+- Online API key panel (ui/key_panel.py, app/services/secrets_store.py): when a key expires, paste a new one in the chatbot. It is tested (Gemini), encrypted and saved in the database, no .env edit or restart needed. Managed keys: GEMINI_API_KEY, GITHUB_TOKEN, SMTP_PASSWORD, IMAP_PASSWORD
+- Render env vars to add: SECRETS_KEY (long random text), CANDIDATE_NAME, APP_PASSWORD
+- Final docs: docs/FYP_REPORT.md and docs/FYP_REPORT.docx
+- Tests: python -m tests.run_all_tests (13 safe tests). Helper scripts: tests/personal_scan.py, tests/publish_preview.py, tests/cleanup_example_jobs.py
