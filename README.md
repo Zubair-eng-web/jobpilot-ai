@@ -229,39 +229,39 @@ New backend data needed: saved_jobs, audit_log, scheduler_runs, conversations an
 | 0 | Node check, services inventory, UI spec | Done |
 | 1 | FastAPI foundation: auth, health, read-only endpoints | Done (tests/test_api.py passes) |
 | 2 | Next.js scaffold, design system, layout, login | Done (build passes, dashboard shows live API data) |
-| 3 | Dashboard, Find Jobs, Job Matching, Application Tracker, Notifications | Dashboard, Tracker, Notifications verified in browser; Find Jobs and Matching browser test pending |
+| 3 | Dashboard, Find Jobs, Job Matching, Application Tracker, Notifications | Verified in browser (Dashboard, Find Jobs, Matching, Tracker, Notifications) |
 | 4 | AI Assistant with streaming and chat history | Done (tested in browser) |
 | 5 | Resume Analyzer, Documents, Interviews and Follow-ups | Done (tested in browser) |
 | 6 | Approval Center and server-side approval tokens | Done (tested; chat real-submit tools locked; follow-up send goes through approvals) |
-| 7 | Automation Center, Integration Health, Audit Logs, Analytics | Automation page verified; Analytics and Test buttons pending; scheduler last-run tracking added |
-| 8 | Profile, Settings (key panel), GitHub Assistant, Help | API tests pass; browser test pending |
-| 9 | Global search, empty and error states, mobile polish | Code done (Ctrl+K search, error and 404 pages, empty states); browser and mobile test pending |
+| 7 | Automation Center, Integration Health, Audit Logs, Analytics | Verified in browser (Automation, Analytics, Test buttons); scheduler last-run tracking added |
+| 8 | Profile, Settings (key panel), GitHub Assistant, Help | Done (API tests pass; verified in browser) |
+| 9 | Global search, empty and error states, mobile polish | Done (Ctrl+K search, error and 404 pages, empty states, mobile view verified in browser) |
 | 10 | Tests, Docker multi-stage build, final README, deploy verify | In progress: multi-stage Dockerfile written; Docker build and Render deploy not verified |
 
 Phase log (completed steps are added here):
 - Phase 0: services inventory done. Statuses kept as Queued, NeedsUser, Pending, Applied, Interview, Rejected, Selected for v1.
 - Phase 1: app/api (auth.py, main.py) and tests/test_api.py added and passing. Run: uvicorn app.api.main:app --port 8000. Fixed Postgres integer vs boolean on notifications.is_read.
 - Phase 2: web/ (Next.js, Tailwind v4): theme, sidebar, header, login, dashboard on real API data, placeholders for other pages. Needs @tailwindcss/postcss and web/postcss.config.mjs. Dev: uvicorn app.api.main:app --port 8000 and, in web/, npm run dev
-- Phase 3: Find Jobs, Job Matching, Application Tracker (read-only board, 7 statuses), Notifications and a job detail panel, all on live API data. New endpoints: GET /api/jobs/{id}, POST /api/notifications/{id}/read. Status: Dashboard, Tracker, Notifications verified; Find Jobs and Matching browser test pending.
+- Phase 3: Find Jobs, Job Matching, Application Tracker (read-only board, 7 statuses), Notifications and a job detail panel, all on live API data. New endpoints: GET /api/jobs/{id}, POST /api/notifications/{id}/read. Status: verified in browser.
 - Phase 4: app/api/chat.py (SSE streaming, conversations and messages tables), web/app/assistant/page.tsx. Test: python -m tests.test_chat_api. Browser test passed.
 - Phase 5: app/api/career.py (resume, documents, interview prep, follow-up drafts), pages resume, documents, interviews. Test: python -m tests.test_phase5_api. Nothing is sent from these pages.
 - Phase 6: app/api/approvals.py (one-time server-side approval tokens, 10 minute expiry, audit_log table), web/app/approvals/page.tsx. Email apply and career-page queue only. Test: python -m tests.test_approvals_api. Status: API test passes.
 - Phase 7: app/api/ops.py (integration tests, automation flags and schedule, analytics), pages automation and analytics. Test: python -m tests.test_ops_api (passes). Scheduler last-run tracking added in the follow-up.
 - Phase 6 follow-up: mcp_server.py real-submit paths (email apply, run_auto_apply, queue_career_apply, send_followup_email) refuse dry_run=false in chat; follow-up sending is an approval action. Test: python -m tests.test_phase6b_api.
 - Phase 7 follow-up: scheduler.py records last run per job in the scheduler_runs table; shown in Automation Center.
-- Phase 8: app/api/account.py (profile editor, key panel API, read-only GitHub endpoints), pages profile, settings, github, help. Test: python -m tests.test_account_api. Status: API test passes; browser test pending.
+- Phase 8: app/api/account.py (profile editor, key panel API, read-only GitHub endpoints), pages profile, settings, github, help. Test: python -m tests.test_account_api. Status: API test passes; verified in browser.
 - Phase 9: web/components/global-search.tsx (Ctrl+K, pages and saved jobs, read-only), app/error.tsx, app/not-found.tsx, EmptyState used on tracker, matching, notifications and documents, mobile and accessibility CSS. Build passes. FastAPI serves web/out (static export) on the same port 8000.
 - Phase 10: multi-stage Dockerfile (Node builds web/out, Python image serves API and UI with uvicorn on $PORT). Written, not yet built or deployed. The scheduler, worker and clip server are not started in the container.
 
 ## Remaining tasks
 
 Code side:
-1. Fix the push script exclude list (web/.next, web/out, node_modules, *.old, *.bak), then run `python -m tests.test_github_push` and the final push.
-2. Run `python -m tests.run_all_tests` to refresh docs/TEST_RESULTS.md with the new API tests.
-3. Update docs/ (architecture, demo script) for the Next.js + FastAPI UI.
+1. Done: push script exclude list fixed (web/.next, web/out), private push succeeded (225 files). Push again after the docs update.
+2. Done: run_all_tests includes the account, ops, approvals and phase6b API tests.
+3. Done: docs/ARCHITECTURE.md and docs/DEMO_SCRIPT.md updated (FYP_REPORT is still to do).
 
 Needs you (browser and real data):
-4. Browser tests: Ctrl+K search, 404 page, mobile view, Matching, Analytics, Automation test buttons, Settings, Profile, GitHub, Help.
+4. Done: browser tests (search, 404, mobile, all pages) passed.
 5. Real resume and data/profile.json (autopilot refuses while the [TEMP] line is in the resume).
 6. Render deploy: Docker build is not verified yet. Set APP_PASSWORD, SECRETS_KEY, CANDIDATE_NAME, DATABASE_URL, GEMINI_API_KEY, keep all apply flags false, health check path /api/ping.
 7. Run `python -m tests.cleanup_example_jobs`, then take screenshots (docs/SCREENSHOTS_CHECKLIST.md).

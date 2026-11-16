@@ -19,6 +19,10 @@ SAFE_TESTS = [
     "tests.test_human_in_loop",
     "tests.test_autopilot",
     "tests.test_platforms",
+    "tests.test_account_api",
+    "tests.test_ops_api",
+    "tests.test_approvals_api",
+    "tests.test_phase6b_api",
     "tests.health_check",
 ]
 
@@ -47,7 +51,7 @@ for mod, ok, sec, note in rows:
     lines.append("| " + mod + " | " + ("PASS" if ok else "FAIL") + " | " + str(sec) +
                  " | " + note.replace("|", "/") + " |")
 lines += ["", "Excluded on purpose (real network or real apply): test_alert_reader (interactive, reads real emails), test_real_apply, test_email_apply,",
-          "test_career_apply, and tests that call Gemini heavily (free tier limit)."]
+          "test_career_apply, and tests that call Gemini heavily (free tier limit), including test_chat_api and test_phase5_api (run them by hand)."]
 with open("docs/TEST_RESULTS.md", "w", encoding="utf-8") as f:
     f.write("\n".join(lines) + "\n")
 print("saved docs/TEST_RESULTS.md")
