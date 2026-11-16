@@ -42,3 +42,9 @@ psycopg[binary]
 
 # Encrypted key storage
 cryptography
+
+# API tests
+httpx
+
+# FastAPI extras
+python-multipart

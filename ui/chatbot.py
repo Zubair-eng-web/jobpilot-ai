@@ -14,6 +14,7 @@ from app import config
 from app.agent import CareerAgent
 from app.database import init_db
 from app.services import human_in_loop, notifications, tracker
+from ui.key_panel import looks_like_key_error, render_key_panel
 
 st.set_page_config(page_title="JobPilot AI", page_icon="🧭", layout="wide")
 init_db()

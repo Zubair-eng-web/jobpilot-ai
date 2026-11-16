@@ -1,4 +1,4 @@
-import asyncio
+﻿import asyncio
 import os
 
 from app import config
@@ -60,7 +60,7 @@ from app.mcp_server import mcp
 
 tools = asyncio.run(mcp.list_tools())
 names = [t.name for t in tools]
-check("MCP tools", len(tools) == 37, f"({len(tools)}/37)")
+check("MCP tools", len(tools) == 43, f"({len(tools)}/43)")
 check("add_job tool", "add_job" in names)
 check("apply_job_by_email tool", "apply_job_by_email" in names)
 check("queue_career_apply tool", "queue_career_apply" in names)
@@ -68,3 +68,4 @@ check("requeue_needs_user_applications tool", "requeue_needs_user_applications" 
 check("discover_jobs tool", "discover_jobs" in names)
 
 print("\nSab theek hai!" if failed == 0 else f"\n{failed} cheezein FAIL hain.")
+

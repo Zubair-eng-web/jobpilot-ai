@@ -6,7 +6,10 @@ from datetime import datetime
 SAFE_TESTS = [
     "tests.test_new_features",
     "tests.test_github_create",
+    "tests.test_api",
+    "tests.test_api_phase3",
     "tests.test_github_bugscan",
+    "tests.test_github_private",
     "tests.test_agent_prompt",
     "tests.test_config",
     "tests.test_models",

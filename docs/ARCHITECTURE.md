@@ -4,10 +4,10 @@
 flowchart TD
     U[User] --> UI[Streamlit Chatbot<br/>ui/chatbot.py]
     UI --> AG[Agent<br/>app/agent.py + Gemini]
-    AG --> MCP[MCP Server<br/>33+ tools]
+    AG --> MCP[MCP Server<br/>43 tools]
 
     MCP --> RA[Resume Analyzer]
-    MCP --> JD[Job Discovery<br/>Remotive / Lever / Greenhouse]
+    MCP --> JD[Job Discovery<br/>Indeed / Remotive / Lever / Greenhouse]
     MCP --> AL[Alert Email Reader<br/>IMAP]
     MCP --> JM[Job Matcher<br/>0-100 score]
     MCP --> DG[Document Generator<br/>Resume + Cover Letter PDF]

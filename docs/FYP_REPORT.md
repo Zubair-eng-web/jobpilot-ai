@@ -8,8 +8,9 @@
 
 ## 1. Introduction
 JobPilot AI is an AI career agent controlled from a chatbot. It reads a resume, finds jobs
-from legal sources, scores them honestly, writes tailored resumes and cover letters using only
-real facts, tracks applications, and applies only with the user's approval.
+from supported sources, scores them honestly, writes tailored resumes and cover letters using
+only real facts, and tracks applications. Chat-based applications use user-reviewed previews;
+optional automated submission is disabled by default.
 
 ## 2. Problem Statement
 Job hunting is repetitive: reading many listings, rewriting CVs, filling similar forms, and
@@ -28,7 +29,7 @@ break platform rules, or submit applications without consent.
 |---|---|
 | Language | Python 3.11 |
 | AI model | Google Gemini (with retries for free-tier limits) |
-| Tool protocol | MCP (FastMCP), 39 tools |
+| Tool protocol | MCP (FastMCP), 43 tools |
 | Chatbot UI | Streamlit with password login |
 | Database | Neon Postgres (SQLite fallback), SQLAlchemy |
 | Browser automation | Playwright (local PC only) |
@@ -53,7 +54,7 @@ break platform rules, or submit applications without consent.
 flowchart TD
     U[User] --> UI[Streamlit Chatbot<br/>ui/chatbot.py]
     UI --> AG[Agent<br/>app/agent.py + Gemini]
-    AG --> MCP[MCP Server<br/>33+ tools]
+    AG --> MCP[MCP Server<br/>43 tools]
 
     MCP --> RA[Resume Analyzer]
     MCP --> JD[Job Discovery<br/>Remotive / Lever / Greenhouse]
@@ -103,8 +104,11 @@ flowchart TD
 ## Ethics, Safety and Responsible AI
 
 ### 1. Human in the loop
-Nothing is submitted without explicit user confirmation. Every apply starts as a dry run.
-Auto-apply, email apply and autopilot are OFF by default.
+Auto-apply, email apply, autopilot, and follow-up sending are OFF by default. In the
+chat workflow, show a dry-run preview and obtain the user's explicit approval before
+submitting or sending. If an automation flag is enabled, scheduled or queued work may
+submit without a per-job confirmation; enable it only after deliberate configuration
+and review of its limits.
 
 ### 2. Honesty of generated documents
 The resume tailor and cover letter writer use only facts from the user's real resume.
@@ -203,14 +207,14 @@ test_career_apply, and tests that call Gemini heavily (free tier limit).
 JobPilot AI shows that an AI agent can handle the repetitive parts of job hunting
 (resume analysis, job discovery, scoring, tailored documents, tracking, follow-ups)
 while the user keeps control of every irreversible action. The system uses an MCP server
-with 39 tools, Gemini for language tasks, and Neon Postgres for storage.
+with 43 tools, Gemini for language tasks, and Neon Postgres for storage.
 
 Main results:
 - Resume analysis and honest 0-100 job scoring.
 - Discovery from legal sources only (public boards, official APIs, alert emails).
 - Tailored resume and cover letters that never invent facts.
 - Human in the loop: CAPTCHA, OTP, login and unknown questions stop the agent.
-- Safe defaults: all apply flags are off, every apply starts as a dry run.
+- Safe defaults: apply and send flags are off. Chat-based actions use dry-run previews; enabling autopilot can submit queued jobs without per-job confirmation.
 - New in this phase: advanced filters, expired job detection, follow-up drafts,
   private GitHub repo creation, daily expiry scan and weekly follow-up reminder.
 
@@ -226,7 +230,7 @@ Main results:
 2. Test career-page apply on real company forms with the real resume.
 3. Tune parsers for LinkedIn, Rozee and Mustakbil alert emails.
 4. Deeper bug detection (static analysis tools) on top of the current pattern scan.
-5. Download private repositories with a scoped token.
+5. Write-access workflows (PR creation) with a scoped token.
 6. Interview practice mode with scored answers.
 7. Multi-user support and role-based access.
 8. Mobile-friendly notifications.

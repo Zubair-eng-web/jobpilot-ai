@@ -1,4 +1,4 @@
-﻿import os
+import os
 import re
 from pathlib import Path
 
@@ -6,9 +6,9 @@ from app import config
 
 ROOT = config.BASE_DIR
 EXCLUDE_DIRS = {".git", "venv", ".venv", "__pycache__", "node_modules", "data",
-                ".streamlit", ".idea", ".vscode", ".pytest_cache"}
+                ".streamlit", ".idea", ".vscode", ".pytest_cache", ".next", "out"}
 EXCLUDE_FILES = {"tests/set_profile.py"}
-EXCLUDE_EXT = {".db", ".sqlite", ".pyc", ".log", ".pem", ".key", ".bak"}
+EXCLUDE_EXT = {".db", ".sqlite", ".pyc", ".log", ".pem", ".key", ".bak", ".old"}
 MAX_FILE = 5 * 1024 * 1024
 
 PATTERNS = [

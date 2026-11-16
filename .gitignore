@@ -5,3 +5,7 @@ data/
 __pycache__/
 
 *.bak*
+
+web/node_modules/
+web/.next/
+web/out/

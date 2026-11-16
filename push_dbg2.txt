@@ -1,0 +1,84 @@
+push file: app\services\github_publish.py
+import os
+import re
+from pathlib import Path
+
+from app import config
+
+ROOT = config.BASE_DIR
+EXCLUDE_DIRS = {".git", "venv", ".venv", "__pycache__", "node_modules", "data",
+                ".streamlit", ".idea", ".vscode", ".pytest_cache"}
+EXCLUDE_FILES = {"tests/set_profile.py"}
+EXCLUDE_EXT = {".db", ".sqlite", ".pyc", ".log", ".pem", ".key", ".bak"}
+MAX_FILE = 5 * 1024 * 1024
+
+PATTERNS = [
+    ("Google API key", re.compile("AI" + r"za[0-9A-Za-z_\-]{35}")),
+    ("GitHub token", re.compile(r"gh[pousr]_[A-Za-z0-9]{36,}")),
+    ("GitHub fine-grained token", re.compile(r"github_pat_[A-Za-z0-9_]{50,}")),
+    ("API key (sk- style)", re.compile(r"sk-[A-Za-z0-9_\-]{30,}")),
+    ("AWS access key", re.compile(r"AKIA[0-9A-Z]{16}")),
+    ("Neon password", re.compile(r"npg_[A-Za-z0-9]{10,}")),
+    ("Private key block", re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----")),
+    ("URL with password", re.compile(r"[a-z+]+://[^\s:/@]+:[^\s@/]{4,}@[^\s/]+")),
+]
+SECRET_KEY_HINT = re.compile(r"KEY|PASSWORD|TOKEN|SECRET|URL", re.I)
+
+
+def env_secret_values():
+    """.env ki wo values jo secret lagti hain (sirf match karne ke liye, print nahi hongi)."""
+    out = {}
+    path = ROOT / ".env"
+    if not path.exists():
+        return out
+    for line in path.read_text(encoding="utf-8", errors="ignore").splitlines():
+        if "=" not in line or line.strip().startswith("#"):
+            continue
+        k, v = line.split("=", 1)
+        k, v = k.strip(), v.strip().strip("'\"")
+        if SECRET_KEY_HINT.search(k) and len(v) >= 8:
+            out[k] = v
+    return out
+
+
+def is_text(path):
+    try:
+        chunk = path.read_bytes()[:2000]
+        chunk.decode("utf-8")
+        return b"\x00" not in chunk
+    except Exception:
+        return False
+
+
+def collect_files():
+    include, excluded = [], {"dirs": 0, "files": 0}
+    for dirpath, dirnames, filenames in os.walk(ROOT):
+        kept = [d for d in dirnames if d not in EXCLUDE_DIRS]
+        excluded["dirs"] += len(dirnames) - len(kept)
+        dirnames[:] = kept
+        for fn in filenames:
+            p = Path(dirpath) / fn
+            rel = p.relative_to(ROOT).as_posix()
+            if (fn.lower().startswith(".env") or rel in EXCLUDE_FILES
+                    or p.suffix.lower() in EXCLUDE_EXT or '.bak' in fn.lower()):
+                excluded["files"] += 1
+                continue
+            try:
+                size = p.stat().st_size
+            except OSError:
+                continue
+            if size > MAX_FILE:
+                excluded["files"] += 1
+                continue
+            include.append((rel, size))
+    return sorted(include), excluded
+
+
+def scan_secrets(files):
+    env_vals = env_secret_values()
+    hits = []
+    for rel, _ in files:
+        p = ROOT / rel
+        if not is_text(p):
+INCLUDED: 1285 | excluded: {'dirs': 9, 'files': 61}
+[('web/.next', 920), ('web/out', 138), ('app/services', 35), ('web/app', 23), ('app/api', 8), ('web/components', 6), ('web/public', 5), ('web/lib', 2)]

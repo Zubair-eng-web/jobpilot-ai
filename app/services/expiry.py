@@ -88,3 +88,49 @@ def scan_jobs(limit=30, mark=True, delay=1.0):
     if mark:
         save_expired(expired)
     return results
+
+
+# ---- DB-backed storage (added) ----
+from sqlalchemy import text as _text
+
+from app.database import engine as _engine
+
+_file_load = load_expired
+_file_save = save_expired
+_tbl = {"ok": False}
+
+
+def _ensure_tbl():
+    if _tbl["ok"]:
+        return
+    with _engine.begin() as c:
+        c.execute(_text("CREATE TABLE IF NOT EXISTS expired_jobs (job_id INTEGER PRIMARY KEY)"))
+        n = c.execute(_text("SELECT COUNT(*) FROM expired_jobs")).scalar()
+        if not n:
+            old_ids = _file_load()
+            for i in old_ids:
+                c.execute(_text("INSERT INTO expired_jobs (job_id) VALUES (:i)"), {"i": int(i)})
+            if old_ids:
+                _file_save(set())
+    _tbl["ok"] = True
+
+
+def load_expired():
+    try:
+        _ensure_tbl()
+        with _engine.connect() as c:
+            rows = c.execute(_text("SELECT job_id FROM expired_jobs")).fetchall()
+        return set(int(r[0]) for r in rows)
+    except Exception:
+        return _file_load()
+
+
+def save_expired(ids):
+    try:
+        _ensure_tbl()
+        with _engine.begin() as c:
+            c.execute(_text("DELETE FROM expired_jobs"))
+            for i in ids:
+                c.execute(_text("INSERT INTO expired_jobs (job_id) VALUES (:i)"), {"i": int(i)})
+    except Exception:
+        _file_save(ids)

@@ -1,0 +1,580 @@
+﻿import re
+from datetime import datetime
+
+from playwright.sync_api import sync_playwright
+
+from app import config
+from app.database import session_scope
+from app.models import Application, Job
+from app.services import human_in_loop, tracker
+from app.services.document_generator import generate_documents
+from app.services.duplicate_detector import is_duplicate
+
+RESTRICTED_SITES = ("indeed.com", "linkedin.com", "glassdoor.com", "remotive.com",
+                    "rozee.pk", "mustakbil.com", "wellfound.com", "angel.co")
+APPLY_TEXTS = ["Easy Apply", "Apply now", "Apply"]
+SUBMIT_TEXTS = ["Submit application", "Submit", "Send application"]
+SUCCESS_WORDS = [
+    "application submitted",
+    "thank you for applying",
+    "successfully applied",
+    "application received",
+]
+BLOCK_WORDS = {
+    "captcha": ["captcha", "verify you are human", "not a robot"],
+    "otp": ["verification code", "one-time", "enter the code"],
+}
+LOGIN_WORDS = ["sign in", "log in", "login"]
+
+
+def is_restricted(job_url):
+    """Indeed/LinkedIn par automated apply ToS ke against hai."""
+    url = (job_url or "").lower()
+    if any(site in url for site in RESTRICTED_SITES):
+        return True
+    try:  # alert platforms (platforms.json) sirf discovery hain, apply nahi
+        from app.services.platforms import load_platforms
+
+        return any(d in url for cfg in load_platforms().values() for d in cfg["link_domains"])
+    except Exception:
+        return False
+
+
+def applied_today():
+    """Aaj kitni applications 'Applied' hui hain (daily limit ke liye)."""
+    start = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+    with session_scope() as db:
+        return (
+            db.query(Application)
+            .filter(Application.status == "Applied", Application.updated_at >= start)
+            .count()
+        )
+
+
+def get_candidates(min_score):
+    """Wo jobs jin par abhi koi application nahi bani aur score kaafi hai."""
+    with session_scope() as db:
+        rows = (
+            db.query(Job)
+            .outerjoin(Application, Application.job_id == Job.id)
+            .filter(Application.id.is_(None), Job.match_score >= min_score)
+            .order_by(Job.match_score.desc())
+            .all()
+        )
+        return [
+            {
+                "id": j.id,
+                "title": j.title,
+                "company": j.company,
+                "job_url": j.job_url,
+                "score": j.match_score,
+            }
+            for j in rows
+        ]
+
+
+def get_job_by_id(job_id):
+    """Ek specific job dict ki shakal mein. Na mile to None."""
+    with session_scope() as db:
+        j = db.get(Job, job_id)
+        if not j:
+            return None
+        return {
+            "id": j.id,
+            "title": j.title,
+            "company": j.company,
+            "job_url": j.job_url,
+            "score": j.match_score,
+        }
+
+
+def _click_first(page, texts):
+    """Diye gaye texts wala pehla button/link click karta hai. True agar click hua."""
+    for text in texts:
+        for role in ("button", "link"):
+            loc = page.get_by_role(role, name=re.compile(text, re.I))
+            if loc.count() > 0:
+                try:
+                    loc.first.click(timeout=4000)
+                    page.wait_for_timeout(2000)
+                    return True
+                except Exception:
+                    continue
+    return False
+
+
+def _page_text(page):
+    try:
+        return page.inner_text("body").lower()
+    except Exception:
+        return ""
+
+
+def _handle_blocks(page, application_id):
+    """CAPTCHA/OTP/login mile to user ko task deta hai aur intezar karta hai."""
+    text = _page_text(page)
+
+    for task_type, words in BLOCK_WORDS.items():
+        if any(w in text for w in words):
+            task_id = human_in_loop.create_task(
+                task_type,
+                f"Browser window mein {task_type.upper()} complete karo, phir task Done karo.",
+                application_id,
+            )
+            result = human_in_loop.wait_for_task(task_id, timeout=300)
+            return result["status"] == "Done"
+
+    if any(w in page.url.lower() or w in text[:600] for w in LOGIN_WORDS):
+        task_id = human_in_loop.create_task(
+            "question",
+            "Browser window mein khud login karo, phir task Done karo.",
+            application_id,
+        )
+        result = human_in_loop.wait_for_task(task_id, timeout=300)
+        return result["status"] == "Done"
+
+    return True
+
+
+def _submit_in_browser(job_url, resume_path, application_id):
+    """Browser khol kar apply try karta hai. Return: submitted / unconfirmed / blocked."""
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=False)  # user dekh sake aur CAPTCHA kar sake
+        page = browser.new_page()
+        try:
+            page.goto(job_url, timeout=45000)
+            page.wait_for_timeout(3000)
+
+            _click_first(page, APPLY_TEXTS)
+
+            if not _handle_blocks(page, application_id):
+                return "blocked"
+
+            files = page.locator("input[type=file]")
+            if files.count() > 0:
+                files.first.set_input_files(resume_path)
+                page.wait_for_timeout(1500)
+
+            _click_first(page, SUBMIT_TEXTS)
+            page.wait_for_timeout(4000)
+
+            text = _page_text(page)
+            if any(w in text for w in SUCCESS_WORDS):
+                return "submitted"
+            return "unconfirmed"
+        except Exception as e:
+            print(f"[auto_apply] browser error: {e}")
+            return "unconfirmed"
+        finally:
+            browser.close()
+
+
+def apply_to_job(job):
+    """Ek job par poora flow: documents -> application -> browser -> status."""
+    if is_restricted(job["job_url"]):
+        return {
+            "job": job["title"],
+            "company": job["company"],
+            "outcome": "restricted_site",
+        }
+
+    docs = generate_documents(job["id"])
+    app_id = tracker.create_application(
+        job["id"],
+        resume_path=docs["resume_path"],
+        cover_letter_path=docs["cover_letter_path"],
+        status="Pending",
+    )
+
+    outcome = _submit_in_browser(job["job_url"], docs["resume_path"], app_id)
+
+    if outcome == "submitted":
+        tracker.update_status(app_id, "Applied", notes="Auto-applied, success message mila")
+    else:
+        tracker.update_status(app_id, "Pending", notes=f"Auto-apply result: {outcome}")
+        human_in_loop.create_task(
+            "question",
+            f"{job['title']} @ {job['company']}: apply confirm nahi hua ({outcome}). "
+            f"Link khud check karo: {job['job_url']}",
+            app_id,
+        )
+    return {"job": job["title"], "company": job["company"], "outcome": outcome}
+
+
+def run_auto_apply(dry_run=True, min_score=None, max_jobs=None, job_id=None):
+    """
+    job_id diya to sirf wahi job (threshold ignore, kyunki user ne khud chuni).
+    job_id nahi diya to threshold se upar wali jobs.
+    Asli apply ke liye dry_run=False aur AUTO_APPLY_ENABLED=true dono chahiye.
+    """
+    min_score = config.MATCH_THRESHOLD if min_score is None else min_score
+
+    if not dry_run and not config.AUTO_APPLY_ENABLED:
+        return {"error": "Auto-apply band hai. .env mein AUTO_APPLY_ENABLED=true karo."}
+
+    remaining = config.MAX_APPLICATIONS_PER_DAY - applied_today()
+    if remaining <= 0:
+        return {"error": "Aaj ki daily limit poori ho gayi."}
+
+    if job_id is not None:
+        job = get_job_by_id(job_id)
+        if not job:
+            return {"error": f"Job id {job_id} nahi mili."}
+        if is_duplicate(job["title"], job["company"], job["job_url"]):
+            return {"error": "Is job par pehle se application bani hui hai."}
+        if dry_run:
+            return {"dry_run": True, "would_apply": [job], "skipped_duplicates": []}
+        return {
+            "dry_run": False,
+            "results": [apply_to_job(job)],
+            "skipped_duplicates": [],
+        }
+
+    if max_jobs:
+        remaining = min(remaining, max_jobs)
+
+    selected, skipped = [], []
+    for job in get_candidates(min_score):
+        if len(selected) >= remaining:
+            break
+        if is_duplicate(job["title"], job["company"], job["job_url"]):
+            skipped.append(job["title"])
+            continue
+        selected.append(job)
+
+    if dry_run:
+        return {"dry_run": True, "would_apply": selected, "skipped_duplicates": skipped}
+
+    results = [apply_to_job(job) for job in selected]
+    return {"dry_run": False, "results": results, "skipped_duplicates": skipped}
+import os
+import re
+import smtplib
+from email.message import EmailMessage
+from pathlib import Path
+
+from app import config
+from app.database import session_scope
+from app.models import Job
+from app.services import tracker
+from app.services.auto_apply import applied_today
+from app.services.document_generator import generate_documents
+from app.services.duplicate_detector import is_duplicate
+from app.services.job_matcher import get_latest_resume
+
+EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+SKIP_PARTS = (
+    "noreply",
+    "no-reply",
+    "donotreply",
+    "do-not-reply",
+    "example.com",
+    "sentry",
+    "@indeed.",
+    "@linkedin.",
+    "@glassdoor.",
+    ".png",
+    ".jpg",
+)
+
+
+def find_contact_emails(text):
+    """Description se HR/apply emails nikalta hai (duplicates aur noreply hata kar)."""
+    found = []
+    for e in EMAIL_RE.findall(text or ""):
+        e = e.lower().rstrip(".")
+        if any(p in e for p in SKIP_PARTS) or e in found:
+            continue
+        found.append(e)
+    return found
+
+
+def _candidate_name(resume):
+    """Resume ki pehli line se naam (jaise 'Ali Khan')."""
+    for line in (resume["raw_text"] or "").splitlines():
+        if line.strip():
+            return line.strip()
+    return "Applicant"
+
+
+def _build_message(to_email, job, name, resume_path, cover_path):
+    msg = EmailMessage()
+    msg["Subject"] = f"Application for {job['title']} - {name}"
+    msg["From"] = os.getenv("SMTP_USER", "")
+    msg["To"] = to_email
+    msg.set_content(
+        f"Dear Hiring Manager,\n\n"
+        f"I am applying for the {job['title']} position at {job['company']}. "
+        f"Please find my resume and cover letter attached.\n\n"
+        f"Thank you for your time and consideration.\n\n"
+        f"Sincerely,\n{name}"
+    )
+    for path in (resume_path, cover_path):
+        data = Path(path).read_bytes()
+        msg.add_attachment(
+            data, maintype="application", subtype="pdf", filename=Path(path).name
+        )
+    return msg
+
+
+def _send(msg):
+    host = os.getenv("SMTP_HOST", "smtp.gmail.com")
+    port = int(os.getenv("SMTP_PORT", "465"))
+    with smtplib.SMTP_SSL(host, port) as server:
+        server.login(os.getenv("SMTP_USER"), os.getenv("SMTP_PASSWORD"))
+        server.send_message(msg)
+
+
+def apply_by_email(job_id, to_email=None, dry_run=True):
+    """
+    Job par email se apply. dry_run=True: sirf preview.
+    Asli send ke liye dry_run=False aur EMAIL_APPLY_ENABLED=true dono chahiye.
+    """
+    with session_scope() as db:
+        j = db.get(Job, job_id)
+        if not j:
+            return {"error": f"Job id {job_id} nahi mili."}
+        job = {
+            "id": j.id,
+            "title": j.title,
+            "company": j.company,
+            "job_url": j.job_url,
+            "description": j.description,
+        }
+
+    # Recipient: user ne diya ho to wahi, warna description se
+    if to_email:
+        to_email = to_email.strip().lower()
+        if not EMAIL_RE.fullmatch(to_email):
+            return {"error": "Email address sahi nahi hai."}
+    else:
+        found = find_contact_emails(job["description"])
+        if not found:
+            return {"error": "Description mein HR email nahi mili. User se email maango."}
+        to_email = found[0]
+
+    if is_duplicate(job["title"], job["company"], job["job_url"]):
+        return {"error": "Is job par pehle se application bani hui hai."}
+
+    subject = f"Application for {job['title']}"
+    if dry_run:
+        return {
+            "dry_run": True,
+            "to": to_email,
+            "subject": subject,
+            "job": f"{job['title']} @ {job['company']}",
+            "attachments": "tailored resume PDF + cover letter PDF (send par banengi)",
+        }
+
+    # Asli send ke checks
+    if not config.EMAIL_APPLY_ENABLED:
+        return {"error": "Email apply band hai. .env mein EMAIL_APPLY_ENABLED=true karo."}
+    if not (os.getenv("SMTP_USER") and os.getenv("SMTP_PASSWORD")):
+        return {"error": "SMTP_USER / SMTP_PASSWORD .env mein set nahi hain."}
+    if config.MAX_APPLICATIONS_PER_DAY - applied_today() <= 0:
+        return {"error": "Aaj ki daily limit poori ho gayi."}
+
+    resume = get_latest_resume()
+    docs = generate_documents(job["id"])
+    name = _candidate_name(resume)
+    msg = _build_message(
+        to_email, job, name, docs["resume_path"], docs["cover_letter_path"]
+    )
+
+    try:
+        _send(msg)
+    except Exception as e:
+        return {"error": f"Email nahi gayi: {e}"}
+
+    app_id = tracker.create_application(
+        job["id"], docs["resume_path"], docs["cover_letter_path"], status="Applied"
+    )
+    tracker.update_status(app_id, "Applied", notes=f"Email apply: {to_email}")
+    return {"dry_run": False, "sent_to": to_email, "application_id": app_id}
+import json
+import os
+import re
+import smtplib
+from datetime import datetime, timedelta
+from email.message import EmailMessage
+
+from app import config
+from app.database import session_scope
+from app.llm import generate_json
+from app.models import Application, Job
+
+EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+KINDS = {
+    "applied": "a polite follow-up on a job application sent several days ago that got no reply",
+    "interview_thanks": "a short thank-you email after a job interview",
+    "rejection_feedback": "a polite reply to a rejection that thanks them and asks for brief feedback",
+}
+REMINDED_PATH = config.DATA_DIR / "followup_reminded.json"
+MAX_BODY_WORDS = 300
+
+
+def recipient_from_notes(notes):
+    """Email apply ke waqt jo address use hua tha (notes mein 'Email apply: addr')."""
+    m = re.search(r"Email apply:\s*(" + EMAIL_RE.pattern + ")", notes or "")
+    return m.group(1).lower() if m else ""
+
+
+def select_due(rows, days, now=None):
+    """rows: dicts (status, updated_at, notes). Wo jo Applied hain, `days` din purani, aur follow-up nahi hua."""
+    cutoff = (now or datetime.utcnow()) - timedelta(days=days)
+    due = [
+        r for r in rows
+        if r["status"] == "Applied" and r["updated_at"] and r["updated_at"] <= cutoff
+        and "Follow-up sent" not in (r["notes"] or "")
+    ]
+    return sorted(due, key=lambda r: r["updated_at"])
+
+
+def due_followups(days=7):
+    with session_scope() as db:
+        rows = (db.query(Application, Job).join(Job, Application.job_id == Job.id)
+                .filter(Application.status == "Applied").all())
+        data = [{"application_id": a.id, "title": j.title, "company": j.company,
+                 "status": a.status, "updated_at": a.updated_at, "notes": a.notes or ""}
+                for a, j in rows]
+    now = datetime.utcnow()
+    return [
+        {
+            "application_id": r["application_id"],
+            "job": f"{r['title']} @ {r['company']}",
+            "applied_on": r["updated_at"].strftime("%Y-%m-%d"),
+            "days_ago": (now - r["updated_at"]).days,
+            "recipient": recipient_from_notes(r["notes"]) or "(pata nahi, aap khud bhejoge)",
+        }
+        for r in select_due(data, days, now)
+    ]
+
+
+def remind_due(days=7):
+    """Sirf wo due follow-ups jinki reminder pehle nahi gayi. Reminder yaad rakhta hai (nag nahi karta)."""
+    try:
+        seen = set(json.loads(REMINDED_PATH.read_text(encoding="utf-8")))
+    except Exception:
+        seen = set()
+    fresh = [d for d in due_followups(days) if d["application_id"] not in seen]
+    if fresh:
+        seen.update(d["application_id"] for d in fresh)
+        REMINDED_PATH.write_text(json.dumps(sorted(seen)), encoding="utf-8")
+    return fresh
+
+
+def _facts(application_id):
+    with session_scope() as db:
+        a = db.get(Application, application_id)
+        if not a:
+            raise ValueError(f"Application {application_id} nahi mili.")
+        j = db.get(Job, a.job_id)
+        when = a.applied_at or a.updated_at
+        return {
+            "notes": a.notes or "",
+            "applied_on": when.strftime("%Y-%m-%d") if when else "unknown",
+            "title": j.title,
+            "company": j.company,
+        }
+
+
+def _candidate_name():
+    try:
+        from app.services.profile import load_profile
+
+        name = (load_profile().get("full_name") or "").strip()
+        if name:
+            return name
+    except Exception:
+        pass
+    try:
+        from app.services.job_matcher import get_latest_resume
+
+        for line in (get_latest_resume()["raw_text"] or "").splitlines():
+            if line.strip():
+                return line.strip()
+    except Exception:
+        pass
+    return "Applicant"
+
+
+def draft_followup(application_id, kind="applied"):
+    """Follow-up email ka draft. Kuch bheja nahi jata."""
+    if kind not in KINDS:
+        raise ValueError(f"kind in mein se ho: {list(KINDS)}")
+    f = _facts(application_id)
+    name = _candidate_name()
+    prompt = f"""
+Write {KINDS[kind]}. Return JSON with exactly these keys: "subject", "body".
+
+STRICT RULES:
+- Use ONLY these facts: job title, company, application date, candidate name. Do not invent interview details, person names, dates, salary or promises.
+- Start with "Dear Hiring Team,".
+- 70-110 words. Polite, no pressure, no exaggeration. Plain text.
+- End with "Sincerely," and then the candidate name.
+
+FACTS: job title: {f["title"]}; company: {f["company"]}; application date: {f["applied_on"]}; candidate name: {name}.
+"""
+    data = generate_json(
+        prompt,
+        system_instruction="You write short, honest professional emails. Return only valid JSON.",
+        temperature=0.4,
+    )
+    subject = str(data.get("subject", "")).strip() or f"Following up: {f['title']}"
+    return {
+        "application_id": application_id,
+        "kind": kind,
+        "to": recipient_from_notes(f["notes"]),
+        "subject": subject[:200],
+        "body": str(data.get("body", "")).strip(),
+    }
+
+
+def mark_followup_done(application_id, note="user ne khud bheja"):
+    with session_scope() as db:
+        a = db.get(Application, application_id)
+        if not a:
+            raise ValueError(f"Application {application_id} nahi mili.")
+        line = f"Follow-up sent {datetime.utcnow().strftime('%Y-%m-%d')}: {note}"
+        a.notes = f"{a.notes or ''}\n{line}".strip()
+    return {"marked": True}
+
+
+def send_followup(application_id, subject, body, to_email, dry_run=True):
+    """Follow-up bhejta hai. Real send sirf usi address par jo apply ke waqt use hua tha."""
+    to_email = (to_email or "").strip().lower()
+    subject, body = (subject or "").strip(), (body or "").strip()
+    if not EMAIL_RE.fullmatch(to_email):
+        return {"error": "Email address sahi nahi hai."}
+    if not subject or not body:
+        return {"error": "Subject aur body dono chahiye."}
+    if len(body.split()) > MAX_BODY_WORDS:
+        return {"error": f"Body {MAX_BODY_WORDS} lafz se chhoti rakho."}
+
+    f = _facts(application_id)
+    stored = recipient_from_notes(f["notes"])
+    preview = {"to": to_email, "subject": subject, "words": len(body.split()),
+               "job": f"{f['title']} @ {f['company']}", "matches_apply_address": to_email == stored}
+    if dry_run:
+        return {"dry_run": True, **preview}
+
+    if to_email != stored:
+        return {"error": "Real send sirf usi address par hota hai jo apply ke waqt use hua tha. "
+                         "Draft copy karke khud bhejo, phir mark_followup_done chalao."}
+    if os.getenv("FOLLOWUP_SEND_ENABLED", "false").lower() != "true":
+        return {"error": "Follow-up bhejna band hai. .env mein FOLLOWUP_SEND_ENABLED=true karo."}
+    if not (os.getenv("SMTP_USER") and os.getenv("SMTP_PASSWORD")):
+        return {"error": "SMTP_USER / SMTP_PASSWORD .env mein set nahi hain."}
+
+    msg = EmailMessage()
+    msg["Subject"], msg["From"], msg["To"] = subject, os.getenv("SMTP_USER"), to_email
+    msg.set_content(body)
+    try:
+        with smtplib.SMTP_SSL(os.getenv("SMTP_HOST", "smtp.gmail.com"),
+                              int(os.getenv("SMTP_PORT", "465"))) as server:
+            server.login(os.getenv("SMTP_USER"), os.getenv("SMTP_PASSWORD"))
+            server.send_message(msg)
+    except Exception as e:
+        return {"error": f"Email nahi gayi: {e}"}
+    mark_followup_done(application_id, f"sent to {to_email}")
+    return {"dry_run": False, "sent_to": to_email}

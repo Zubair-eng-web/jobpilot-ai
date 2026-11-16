@@ -128,23 +128,64 @@ def followup_reminder_job():
     try:
         from app.services import followup
 
-        stale = followup.find_stale(7)
+        stale = followup.due_followups(7)
         print(f"[scheduler] stale applications: {len(stale)}")
         if stale:
-            lines = [f"- job {r['job_id']}: {r['title']} @ {r['company']} ({r['days']} din)" for r in stale[:10]]
+            lines = ["- " + (", ".join(str(k) + ": " + str(v) for k, v in list(r.items())[:4]) if isinstance(r, dict) else str(r)) for r in stale[:10]]
             notifications.notify(
                 "followup",
                 f"{len(stale)} applications par follow-up banta hai",
-                "\n".join(lines) + "\nChatbot me likho: generate follow-up email for job <id>",
+                "\n".join(lines) + "\nChatbot me likho: follow-up email ka draft banao",
                 send_email=True,
             )
     except Exception as e:
         print(f"[scheduler] followup reminder fail: {e}")
 
 
+def _track(job_id, func):
+    """Har run ka waqt scheduler_runs table mein likhta hai. Fail ho to job par asar nahi."""
+    import functools
+    import time
+    from datetime import datetime, timezone
+
+    from sqlalchemy import text
+
+    from app.database import engine
+
+    @functools.wraps(func)
+    def wrapper(*a, **kw):
+        t0 = time.time()
+        status = "ran"
+        try:
+            return func(*a, **kw)
+        except Exception:
+            status = "raised"
+            raise
+        finally:
+            try:
+                with engine.begin() as c:
+                    c.execute(text("CREATE TABLE IF NOT EXISTS scheduler_runs (job_id VARCHAR(40) PRIMARY KEY, "
+                                   "last_run VARCHAR(40), seconds REAL, status VARCHAR(10))"))
+                    c.execute(text("DELETE FROM scheduler_runs WHERE job_id=:j"), {"j": job_id})
+                    c.execute(text("INSERT INTO scheduler_runs (job_id, last_run, seconds, status) "
+                                   "VALUES (:j, :t, :s, :st)"),
+                              {"j": job_id, "t": datetime.now(timezone.utc).isoformat(),
+                               "s": round(time.time() - t0, 1), "st": status})
+            except Exception as e:
+                print(f"[scheduler] run tracking skip: {e}")
+
+    return wrapper
+
+
 def build_scheduler(blocking=False):
     init_db()
     scheduler = BlockingScheduler() if blocking else BackgroundScheduler()
+    _orig_add = scheduler.add_job
+
+    def _add(func, *a, **kw):
+        return _orig_add(_track(kw.get("id") or func.__name__, func), *a, **kw)
+
+    scheduler.add_job = _add
     scheduler.add_job(email_check_job, "interval", minutes=30, id="email_check")
     scheduler.add_job(
         daily_report_job, "cron",

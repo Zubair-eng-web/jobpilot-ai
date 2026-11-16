@@ -31,6 +31,10 @@ init_db()
 
 mcp = FastMCP("JobPilot AI")
 
+LOCKED = (
+    "Real submits are disabled in chat for safety. Tell the user to open the Approval Center page, prepare the approval there and press Approve. Do not retry this action from chat."
+)
+
 
 # ---------- Resume ----------
 @mcp.tool()
@@ -124,6 +128,8 @@ async def apply_job_by_email(job_id: int, to_email: str = "", dry_run: bool = Tr
     Hamesha pehle dry_run=True chalao aur user ko recipient, subject dikhao.
     dry_run=False sirf tab, jab user ne is conversation mein clearly haan kaha ho.
     """
+    if not dry_run:
+        return {"error": LOCKED}
     return await asyncio.to_thread(
         email_apply.apply_by_email, job_id, to_email or None, dry_run
     )
@@ -136,7 +142,7 @@ def queue_career_apply(job_id: int) -> dict:
     Browser PC par worker kholega, yahan nahi. Sirf user ki clear haan ke baad chalao.
     Indeed/LinkedIn jobs reject hoti hain.
     """
-    return career_apply.queue_job(job_id)
+    return {"error": LOCKED}
 
 
 @mcp.tool()
@@ -157,6 +163,8 @@ async def run_auto_apply(
     Asli apply se pehle user se confirmation zaroor lo.
     min_score: -1 ka matlab config ka MATCH_THRESHOLD.
     """
+    if not dry_run:
+        return {"error": LOCKED}
     return await asyncio.to_thread(
         auto_apply.run_auto_apply,
         dry_run,
@@ -378,22 +386,6 @@ async def check_expired_jobs(limit: int = 30, mark: bool = True) -> dict:
     return {"checked": len(results), "expired_count": len(expired), "expired": expired}
 
 
-@mcp.tool()
-async def list_stale_applications(days: int = 7) -> dict:
-    """Wo applications jin par 'days' din se koi jawab nahi aaya (follow-up ke liye)."""
-    from app.services import followup
-
-    rows = await asyncio.to_thread(followup.find_stale, days)
-    return {"count": len(rows), "applications": rows}
-
-
-@mcp.tool()
-async def generate_followup_email(job_id: int) -> dict:
-    """Job ke liye follow-up email ka draft banata hai. Sirf draft, kabhi khud send nahi hota."""
-    from app.services import followup
-
-    return await asyncio.to_thread(followup.generate_followup, job_id)
-
 
 
 # ---------- GitHub: create private repo ----------
@@ -444,6 +436,8 @@ def send_followup_email(
     dry_run=False sirf user ki clear haan ke baad. Real send sirf usi address par hota hai jo apply ke waqt use hua tha."""
     from app.services import followup
     try:
+        if not dry_run:
+            return {"error": LOCKED}
         return followup.send_followup(application_id, subject, body, to_email, dry_run)
     except ValueError as e:
         return {"error": str(e)}
@@ -457,6 +451,25 @@ def mark_followup_done(application_id: int, note: str = "user ne khud bheja") ->
         return followup.mark_followup_done(application_id, note)
     except ValueError as e:
         return {"error": str(e)}
+
+
+
+# ---------- GitHub: private repos (read-only) ----------
+@mcp.tool()
+async def github_list_my_repos(private_only: bool = True) -> dict:
+    """Aapke apne GitHub repos ki list (default sirf private). Sirf padhta hai."""
+    from app.services import github_private
+
+    return await asyncio.to_thread(github_private.list_my_repos, private_only)
+
+
+@mcp.tool()
+async def github_download_private(repo: str, confirm: bool = False) -> dict:
+    """Apni repo (owner/repo) ki read-only copy data/repos me download karta hai. Code kabhi run nahi hota.
+    confirm=False par sirf preview. confirm=True sirf user ki clear haan ke baad."""
+    from app.services import github_private
+
+    return await asyncio.to_thread(github_private.download_repo, repo, confirm)
 
 
 if __name__ == "__main__":

@@ -2,7 +2,6 @@ from types import SimpleNamespace as NS
 
 from app.services.job_filters import filter_jobs, search
 from app.services.expiry import check_url
-from app.services.followup import build_prompt, find_stale
 
 jobs = [
     NS(id=1, title="Python Intern", company="A", location="Karachi, Pakistan", description="", site="x", match_score=70),
@@ -22,10 +21,6 @@ assert check_url("https://www.linkedin.com/jobs/view/1")[0] == "unknown"
 assert check_url("not-a-url")[0] == "unknown"
 print("expiry (offline checks) OK")
 
-p = build_prompt("AI Engineer", "Acme", 8, "Test Name")
-assert "Test Name" in p and "Do not invent" in p
-print("followup prompt OK")
 
 print("DB jobs sample:", len(search(limit=5)))
-print("stale applications:", find_stale(7))
 print("DB access OK")

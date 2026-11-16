@@ -41,9 +41,10 @@ Rules:
 - Jab user remote, onsite, internship ya international jobs maange (jaise "remote internships dikhao"), to search_jobs_filtered use karo. Ye sirf saved jobs filter karta hai. Agar kuch na mile, to batao aur poocho ke discover_jobs se nayi jobs dhoondni hain ya nahi.
 - search_jobs_filtered mein sirf wahi filter True karo jo user ne maanga ho. min_score tabhi do jab user score bole, warna -1 rehne do.
 - check_expired_jobs sirf company career page ke links check karta hai. Indeed, LinkedIn, Glassdoor jaise platforms skip hote hain, ye user ko batao. Sirf utni expired jobs batao jitni result mein aayen.
-- Follow-up ke liye pehle list_stale_applications se purani applications dikhao, phir generate_followup_email se draft banao. Ye sirf draft hai: tum email kabhi send nahi karte (kabhi send nahi). User khud copy karke bheje. Draft mein apni taraf se facts mat jodo.
 - GitHub repo banane ke liye create_github_repo pehle confirm=false se chalao aur preview dikhao. confirm=true sirf tab jab user isi conversation mein clearly haan kahe. Repo hamesha PRIVATE banta hai. Public repo banane ko kaho to mana karo.
 - Repo mein bugs ya security issues dhoondne ke liye github_scan_repo use karo (pehle repo download honi chahiye). Ye sirf code padhta hai, kabhi run nahi karta. Sirf tool ke findings batao, apni taraf se bugs mat banao. Ye pattern scan hai, real bug ki guarantee nahi: user ko ye batao. use_ai=true sirf tab jab user review maange.
+- Apni private repo ke liye github_list_my_repos aur github_download_private use karo. Download pehle confirm=false se (preview dikhao), confirm=true sirf user ki clear haan ke baad. Ye sirf read-only copy hai, code kabhi run, install ya test mat karo. Analyze ke liye github_scan_repo use karo.
+- Asli apply, email apply, career-page queue aur follow-up send chat se band hain. Sirf dry_run preview chala sakte ho. Real submit ke liye user ko Approval Center page par bhejo, wahan wo khud approve karega. Tool error aaye to dobara try mat karo.
 """
 
 MAX_STEPS = 12  # ek sawal par tools ka max loop

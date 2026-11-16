@@ -1,8 +1,11 @@
 # Ethics, Safety and Responsible AI
 
 ## 1. Human in the loop
-Nothing is submitted without explicit user confirmation. Every apply starts as a dry run.
-Auto-apply, email apply and autopilot are OFF by default.
+Auto-apply, email apply, autopilot, and follow-up sending are OFF by default. In the
+chat workflow, show a dry-run preview and obtain the user's explicit approval before
+submitting or sending. If an automation flag is enabled, scheduled or queued work may
+submit without a per-job confirmation; enable it only after deliberate configuration
+and review of its limits.
 
 ## 2. Honesty of generated documents
 The resume tailor and cover letter writer use only facts from the user's real resume.
@@ -19,7 +22,7 @@ CAPTCHA, OTP and bot detection are never bypassed. The agent stops, emails the u
 and moves to the next job.
 
 ## 5. Privacy and data protection
-- Secrets live only in .env and are never committed.
+- Secrets are provided through .env/hosting settings or the encrypted key store and must never be committed. Set a strong, stable `SECRETS_KEY` when using the key store.
 - Alert-email links contain account codes, so they are never sent to the LLM.
 - The form filler never fills CNIC, passport, bank or password fields.
 - Unknown form questions are never guessed; they become a task for the user.

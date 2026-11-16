@@ -1,0 +1,498 @@
+﻿=== services defs ===
+alert_reader.py:def fetch_platform_emails(since_days=3, limit=40):
+alert_reader.py:def rough_relevance(jobs):
+alert_reader.py:def process_emails(emails, dry_run=False, use_ai=True):
+alert_reader.py:def run_alert_reader(since_days=3, dry_run=True, use_ai=True):
+alert_reader.py:def list_alert_jobs(limit=20):
+auto_apply.py:def is_restricted(job_url):
+auto_apply.py:def applied_today():
+auto_apply.py:def get_candidates(min_score):
+auto_apply.py:def get_job_by_id(job_id):
+auto_apply.py:def apply_to_job(job):
+auto_apply.py:def run_auto_apply(dry_run=True, min_score=None, max_jobs=None, job_id=None):
+career_apply.py:def get_profile():
+career_apply.py:def autopilot_applied_today():
+career_apply.py:def autopilot_ok(job, result, resume_text, profile):
+career_apply.py:def fill_basic_fields(page, profile):
+career_apply.py:def queue_job(job_id):
+career_apply.py:def detect_block(page):
+career_apply.py:def handle_block(page, app_id, job, wait_s=None):
+career_apply.py:def process_application(app_id):
+career_apply.py:def requeue_needs_user():
+career_apply.py:def run_worker(poll=15):
+daily_report.py:def build_report_data(hours=24):
+daily_report.py:def format_report(data):
+daily_report.py:def generate_summary(report_text):
+daily_report.py:def generate_daily_report(hours=24, send_email=False, with_summary=True):
+discovery.py:def load_sources():
+discovery.py:def discover_all(dry_run=False):
+discovery.py:def extract_source(url):
+discovery.py:def save_sources(src):
+discovery.py:def discover_sources(dry_run=False, max_new=10):
+discovery.py:def add_sources_from_links(links):
+document_generator.py:def generate_resume_text(resume, job):
+document_generator.py:def generate_cover_letter_text(resume, job):
+document_generator.py:def generate_documents(job_id):
+duplicate_detector.py:def is_duplicate(title, company, job_url=""):
+duplicate_detector.py:def filter_duplicates(jobs):
+email_apply.py:def find_contact_emails(text):
+email_apply.py:def apply_by_email(job_id, to_email=None, dry_run=True):
+email_monitor.py:def fetch_unread_emails(limit=20, since_days=7):
+email_monitor.py:def classify_email(mail):
+email_monitor.py:def check_emails(limit=20, since_days=7):
+expiry.py:def load_expired():
+expiry.py:def save_expired(ids):
+expiry.py:def check_url(url, timeout=12):
+expiry.py:def scan_jobs(limit=30, mark=True, delay=1.0):
+expiry.py:def load_expired():
+expiry.py:def save_expired(ids):
+followup.py:def recipient_from_notes(notes):
+followup.py:def select_due(rows, days, now=None):
+followup.py:def due_followups(days=7):
+followup.py:def remind_due(days=7):
+followup.py:def draft_followup(application_id, kind="applied"):
+followup.py:def mark_followup_done(application_id, note="user ne khud bheja"):
+followup.py:def send_followup(application_id, subject, body, to_email, dry_run=True):
+form_filler.py:def fill_form(page, job, profile=None):
+github_analysis.py:def scan_repo(root):
+github_analysis.py:def analyze_repo(full_name, use_ai=True):
+github_bugscan.py:def scan_path(root):
+github_bugscan.py:def find_repo_dir(repo, base="data/repos"):
+github_bugscan.py:def scan_repo(repo, use_ai=False, max_findings=30):
+github_client.py:def api_get(path, params=None):
+github_client.py:def whoami():
+github_client.py:def rate_limit():
+github_client.py:def search_repos(query, sort="stars", limit=5):
+github_create.py:def create_private_repo(name, description="", confirm=False):
+github_digest.py:def trending_ai(days=7, per_topic=3, min_stars=20):
+github_digest.py:def build_digest(max_repos=5, summaries=3):
+github_digest.py:def send_digest(dry_run=False, **kw):
+github_discovery.py:def trending(days=7, language=None, limit=10):
+github_discovery.py:def discover_ai_repos(days=30, per_topic=3, topics=None):
+github_download.py:def download_repo(full_name, force=False):
+github_download.py:def list_downloaded():
+github_private.py:def list_my_repos(private_only=True, limit=30):
+github_private.py:def download_repo(repo, confirm=False):
+github_publish.py:def env_secret_values():
+github_publish.py:def is_text(path):
+github_publish.py:def collect_files():
+github_publish.py:def scan_secrets(files):
+github_publish.py:def preview():
+github_publish.py:def push_project(repo=None, confirm=False, message="JobPilot AI: initial commit"):
+github_summary.py:def get_readme(full_name):
+github_summary.py:def summarize_repo(full_name):
+human_in_loop.py:def create_task(task_type, message, application_id=None, email=False):
+human_in_loop.py:def get_pending_tasks():
+human_in_loop.py:def resolve_task(task_id, response=""):
+human_in_loop.py:def cancel_task(task_id):
+human_in_loop.py:def wait_for_task(task_id, timeout=300, poll=3):
+interview_prep.py:def generate_interview_prep(job_id, num_questions=10):
+job_filters.py:def is_remote(job):
+job_filters.py:def is_internship(job):
+job_filters.py:def is_international(job):
+job_filters.py:def filter_jobs(jobs, remote=None, onsite=None, internship=None,
+job_filters.py:def search(remote=None, onsite=None, internship=None, international=None,
+job_matcher.py:def get_latest_resume():
+job_matcher.py:def match_job(resume, job):
+job_matcher.py:def match_jobs(only_unscored=True, delay=1.5):
+job_search.py:def search_jobs(
+job_search.py:def save_jobs(jobs):
+job_search.py:def search_and_save(search_term, location="", **kwargs):
+job_search.py:def add_manual_job(title, company, job_url, description="", location=""):
+notifications.py:def notify(kind, title, message="", send_email=False):
+notifications.py:def get_unread():
+notifications.py:def mark_read(notification_id):
+notifications.py:def mark_all_read():
+platforms.py:def load_platforms():
+platforms.py:def add_platform(name, senders, link_domains=None, must=None):
+platforms.py:def remove_platform(name):
+platforms.py:def list_platforms():
+platforms.py:def platform_for_sender(from_header):
+platforms.py:def canonical_url(url):
+platforms.py:def judge_link(href, text, cfg):
+platforms.py:def explain_alert_html(html, platform):
+platforms.py:def parse_alert_html(html, platform):
+platforms.py:def job_key(url):
+platforms.py:def safe_link(url):
+profile.py:def create_template():
+profile.py:def load_profile():
+profile.py:def missing_fields():
+resume_analyzer.py:def extract_text(file_path):
+resume_analyzer.py:def analyze_resume(raw_text, target_role=""):
+resume_analyzer.py:def save_resume(file_path, raw_text, analysis, preferences=None):
+resume_analyzer.py:def process_resume(file_path, target_role="", preferences=None):
+secrets_store.py:def get_secret(name):
+secrets_store.py:def apply_to_environ():
+secrets_store.py:def set_secret(name, value):
+secrets_store.py:def delete_secret(name):
+secrets_store.py:def status(name):
+tracker.py:def create_application(job_id, resume_path="", cover_letter_path="", status="Pending"):
+tracker.py:def update_status(application_id, status, notes=""):
+tracker.py:def list_applications(status=None):
+tracker.py:def get_summary():
+_compat.py:def db_session():
+_compat.py:def g(obj, *names, default=None):
+
+=== web\lib\api.ts ===
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(path, {
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    ...init,
+  });
+  if (!res.ok) {
+    let msg = "Request failed (" + res.status + ")";
+    try {
+      const body = await res.json();
+      if (body && body.detail) msg = String(body.detail);
+    } catch {}
+    throw new ApiError(msg, res.status);
+  }
+  return res.json() as Promise<T>;
+}
+
+=== web\lib\types.ts ===
+export type Job = {
+  id: number;
+  title: string;
+  company: string;
+  location: string;
+  site: string;
+  score: number | null;
+  application_status: string;
+  url: string;
+  remote: boolean;
+  internship: boolean;
+  international: boolean;
+  expired: boolean;
+};
+
+export type JobDetailData = {
+  id: number;
+  title: string;
+  company: string;
+  location: string;
+  site: string;
+  url: string;
+  score: number | null;
+  description: string;
+  match_details: Record<string, unknown> | unknown[];
+  expired: boolean;
+  applications: { id: number; status: string; updated_at: string | null }[];
+};
+
+export type AppRow = {
+  id: number;
+  job_id: number;
+  title: string;
+  company: string;
+  status: string;
+  applied_at: string | null;
+  updated_at: string | null;
+  notes: string;
+};
+
+export function safeUrl(u: string | null | undefined): string | null {
+  if (!u) return null;
+  return /^https?:\/\//i.test(u) ? u : null;
+}
+
+export function show(v: unknown): string {
+  if (v === null || v === undefined) return "-";
+  if (typeof v === "string") return v;
+  if (Array.isArray(v)) return v.map((x) => show(x)).join(", ");
+  if (typeof v === "object") return JSON.stringify(v);
+  return String(v);
+}
+
+=== web\components\ui.tsx ===
+import { ReactNode } from "react";
+
+export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return <div className={"rounded-xl border border-border bg-card p-5 " + className}>{children}</div>;
+}
+
+export function Skeleton({ className = "" }: { className?: string }) {
+  return <div className={"jp-skeleton " + className} />;
+}
+
+export function PageTitle({ title, subtitle }: { title: string; subtitle?: string }) {
+  return (
+    <div className="mb-6">
+      <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+      {subtitle ? <p className="mt-1 text-sm text-muted">{subtitle}</p> : null}
+    </div>
+  );
+}
+
+export function ErrorBox({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  return (
+    <div className="rounded-xl border border-danger/40 bg-danger/10 p-4 text-sm">
+      <p className="font-medium text-danger">Something went wrong</p>
+      <p className="mt-1 text-muted">{message}</p>
+      {onRetry ? (
+        <button onClick={onRetry} className="mt-3 rounded-lg bg-primary px-3 py-1.5 text-white hover:opacity-90">
+          Retry
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+=== web\components\shell.tsx ===
+"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTheme } from "next-themes";
+import {
+  LayoutDashboard, Bot, FileText, Search, Target, FileSignature, ListChecks,
+  CalendarCheck, Bell, GitBranch, Zap, BarChart3, User, Settings, LifeBuoy,
+  Menu, X, Sun, Moon, LogOut, ChevronsLeft, ChevronsRight, Plane,
+} from "lucide-react";
+import { api, ApiError } from "@/lib/api";
+import { Skeleton } from "@/components/ui";
+
+const GROUPS = [
+  { label: "Overview", items: [{ href: "/", name: "Dashboard", icon: LayoutDashboard }] },
+  {
+    label: "AI Career Intelligence",
+    items: [
+      { href: "/assistant", name: "AI Assistant", icon: Bot },
+      { href: "/resume", name: "Resume Analyzer", icon: FileText },
+      { href: "/jobs", name: "Find Jobs", icon: Search },
+      { href: "/matching", name: "Job Matching", icon: Target },
+    ],
+  },
+  {
+    label: "Career & Applications",
+    items: [
+      { href: "/documents", name: "Documents", icon: FileSignature },
+      { href: "/tracker", name: "Application Tracker", icon: ListChecks },
+      { href: "/interviews", name: "Interviews & Follow-ups", icon: CalendarCheck },
+    ],
+  },
+  {
+    label: "Monitoring & Automation",
+    items: [
+      { href: "/notifications", name: "Notifications", icon: Bell },
+      { href: "/github", name: "GitHub Assistant", icon: GitBranch },
+      { href: "/automation", name: "Automation Center", icon: Zap },
+      { href: "/analytics", name: "Analytics & Reports", icon: BarChart3 },
+    ],
+  },
+  {
+    label: "Account & System",
+    items: [
+      { href: "/profile", name: "My Profile", icon: User },
+      { href: "/settings", name: "Settings", icon: Settings },
+      { href: "/help", name: "Help & Support", icon: LifeBuoy },
+    ],
+  },
+];
+
+type Me = { user: string; login_required: boolean };
+
+function ThemeButton() {
+  const { resolvedTheme, setTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  if (!mounted) return <div className="h-9 w-9" />;
+  const dark = resolvedTheme === "dark";
+  return (
+    <button
+      aria-label="Toggle theme"
+      onClick={() => setTheme(dark ? "light" : "dark")}
+      className="grid h-9 w-9 place-items-center rounded-lg border border-border hover:bg-border/50"
+    >
+      {dark ? <Sun size={17} /> : <Moon size={17} />}
+    </button>
+  );
+}
+
+function ApiStatus() {
+  const q = useQuery({ queryKey: ["ping"], queryFn: () => api<{ status: string }>("/api/ping"), refetchInterval: 30000, retry: 0 });
+  const ok = q.data?.status === "ok";
+  const text = q.isPending ? "Checking API" : ok ? "API connected" : "API offline";
+  const color = q.isPending ? "bg-warning" : ok ? "bg-success" : "bg-danger";
+  return (
+    <div className="hidden items-center gap-2 rounded-lg border border-border px-3 py-1.5 text-xs text-muted sm:flex">
+      <span className={"h-2 w-2 rounded-full " + color} />
+      {text}
+    </div>
+  );
+}
+
+function Bell_() {
+  const q = useQuery({ queryKey: ["notif-count"], queryFn: () => api<{ unread: number }>("/api/notifications?limit=100"), refetchInterval: 60000, retry: 0 });
+  const n = q.data?.unread ?? 0;
+  return (
+    <Link href="/notifications/" className="relative grid h-9 w-9 place-items-center rounded-lg border border-border hover:bg-border/50" aria-label="Notifications">
+      <Bell size={17} />
+      {n > 0 ? (
+        <span className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-danger px-1 text-[10px] font-semibold text-white">
+          {n > 99 ? "99+" : n}
+        </span>
+      ) : null}
+    </Link>
+  );
+}
+
+export default function Shell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const qc = useQueryClient();
+  const [collapsed, setCollapsed] = useState(false);
+  const [open, setOpen] = useState(false);
+  const isLogin = pathname.startsWith("/login");
+
+  const me = useQuery({
+    queryKey: ["me"],
+    queryFn: () => api<Me>("/api/auth/me"),
+    retry: 0,
+    enabled: !isLogin,
+  });
+
+  useEffect(() => {
+    if (me.error instanceof ApiError && me.error.status === 401) router.replace("/login/");
+  }, [me.error, router]);
+
+  useEffect(() => setOpen(false), [pathname]);
+
+  if (isLogin) return <>{children}</>;
+
+  if (me.isPending) {
+    return (
+      <div className="p-8">
+        <Skeleton className="h-8 w-48" />
+      </div>
+    );
+  }
+  if (me.error instanceof ApiError && me.error.status === 401) return null;
+  if (me.error) {
+    return (
+      <div className="grid min-h-screen place-items-center p-6 text-center">
+        <div>
+          <p className="font-medium">Cannot reach the JobPilot API</p>
+          <p className="mt-1 text-sm text-muted">Start it with: uvicorn app.api.main:app --port 8000</p>
+          <button onClick={() => me.refetch()} className="mt-4 rounded-lg bg-primary px-4 py-2 text-white">Retry</button>
+        </div>
+      </div>
+    );
+  }
+
+  async function logout() {
+    try { await api("/api/auth/logout", { method: "POST" }); } catch {}
+    qc.clear();
+    router.replace("/login/");
+  }
+
+  const norm = pathname.replace(/\/$/, "") || "/";
+  const wide = !collapsed;
+
+  const nav = (
+    <nav className="flex-1 overflow-y-auto px-3 py-4">
+      {GROUPS.map((g) => (
+        <div key={g.label} className="mb-5">
+          {wide ? <p className="mb-2 px-2 text-[11px] font-medium uppercase tracking-wider text-muted">{g.label}</p> : null}
+          {g.items.map((it) => {
+            const active = norm === it.href;
+            const Icon = it.icon;
+            return (
+              <Link
+                key={it.href}
+                href={it.href === "/" ? "/" : it.href + "/"}
+                title={it.name}
+                className={
+                  "mb-0.5 flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm transition-colors " +
+                  (active ? "bg-primary/15 text-primary-soft" : "text-muted hover:bg-border/40 hover:text-fg")
+                }
+              >
+                <Icon size={18} className="shrink-0" />
+                {wide ? <span className="truncate">{it.name}</span> : null}
+              </Link>
+            );
+          })}
+        </div>
+      ))}
+    </nav>
+  );
+
+  return (
+    <div className="flex min-h-screen">
+      <aside className={"sticky top-0 hidden h-screen flex-col border-r border-border bg-sidebar md:flex " + (wide ? "w-64" : "w-[72px]")}>
+        <div className="flex h-16 items-center gap-2 border-b border-border px-4">
+          <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary text-white"><Plane size={17} /></div>
+          {wide ? <span className="font-semibold">JobPilot AI</span> : null}
+        </div>
+        {nav}
+        <button onClick={() => setCollapsed(!collapsed)} className="m-3 flex items-center justify-center gap-2 rounded-lg border border-border py-2 text-xs text-muted hover:bg-border/40">
+          {wide ? <><ChevronsLeft size={15} /> Collapse</> : <ChevronsRight size={15} />}
+        </button>
+      </aside>
+
+      {open ? (
+        <div className="fixed inset-0 z-40 md:hidden">
+          <div className="absolute inset-0 bg-black/60" onClick={() => setOpen(false)} />
+          <aside className="absolute left-0 top-0 flex h-full w-72 flex-col border-r border-border bg-sidebar">
+            <div className="flex h-16 items-center justify-between border-b border-border px-4">
+              <span className="font-semibold">JobPilot AI</span>
+              <button onClick={() => setOpen(false)} aria-label="Close menu"><X size={18} /></button>
+            </div>
+            {nav}
+          </aside>
+        </div>
+      ) : null}
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border bg-bg/85 px-4 backdrop-blur md:px-6">
+          <button className="md:hidden" onClick={() => setOpen(true)} aria-label="Open menu"><Menu size={20} /></button>
+          <div className="relative max-w-md flex-1">
+            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+            <input disabled placeholder="Global search (coming in Phase 9)" className="w-full cursor-not-allowed rounded-lg border border-border bg-card py-2 pl-9 pr-3 text-sm opacity-70" />
+          </div>
+          <div className="ml-auto flex items-center gap-2">
+            <ApiStatus />
+            <Bell_ />
+            <ThemeButton />
+            {me.data?.login_required ? (
+              <button onClick={logout} className="grid h-9 w-9 place-items-center rounded-lg border border-border hover:bg-border/50" aria-label="Log out" title="Log out">
+                <LogOut size={17} />
+              </button>
+            ) : null}
+          </div>
+        </header>
+        <main className="mx-auto w-full max-w-7xl flex-1 p-4 md:p-8">{children}</main>
+      </div>
+    </div>
+  );
+}
+
+=== web\next.config.ts ===
+import type { NextConfig } from "next";
+
+const dev = process.env.NODE_ENV !== "production";
+
+const nextConfig: NextConfig = {
+  trailingSlash: true,
+  images: { unoptimized: true },
+  ...(dev
+    ? {
+        async rewrites() {
+          return [{ source: "/api/:path*", destination: "http://127.0.0.1:8000/api/:path*" }];
+        },
+      }
+    : { output: "export" }),
+};
+
+export default nextConfig;
