@@ -2,11 +2,11 @@
 
 JobPilot AI is a chatbot-based career assistant built with an MCP server (43 tools) and Gemini. It analyzes a resume, discovers and scores jobs, writes tailored resumes and cover letters, tracks applications, and applies only with your approval. You control everything from the web UI (Next.js + FastAPI) or the Streamlit chatbot (fallback).
 
-Last updated: 2026-11-17
+Last updated: 2026-11-21
 
 ## Project status
 
-The backend is implemented and tested locally: 14 of 14 curated test processes exited successfully (see docs/TEST_RESULTS.md), 43 MCP tools, 7 scheduler jobs. Note: the runner counts exit codes only, and the health-check output may still show a failed item. Re-run `python -m tests.health_check` and fix it.
+The backend is implemented and tested locally: 14 of 14 curated test processes exited successfully (see docs/TEST_RESULTS.md), 43 MCP tools, 7 scheduler jobs. Note: the runner counts exit codes only, and the health-check output may still show a failed item. The health check was fixed in step 19 (all OK); re-run `python -m tests.health_check` to confirm.
 
 ### Implemented
 
@@ -33,12 +33,14 @@ The backend is implemented and tested locally: 14 of 14 curated test processes e
 
 ### Still to do (planned for later)
 
-- Render deployment: set SECRETS_KEY, CANDIDATE_NAME, APP_PASSWORD, redeploy, verify URL and key panel.
-- Screenshots for the FYP report (docs/SCREENSHOTS_CHECKLIST.md).
-- FYP report (Word): name, roll number, supervisor, tool count 43, screenshots, final PDF.
-- Final GitHub push (python -m tests.personal_scan, then python -m tests.test_github_push).
 - Real resume and profile.json (autopilot refuses to run while the [TEMP] line is in the resume).
 - Verify email monitor, career-page apply and autopilot on real data; tune alert parsers.
+- Final personal data scan and private GitHub push (python -m tests.personal_scan, then python -m tests.test_github_push).
+
+### Decided not to do
+
+- Render / Docker deployment (the Dockerfile exists but is not built or deployed).
+- Screenshots and the FYP Word report.
 
 ## How it works
 
@@ -138,7 +140,15 @@ cd ..
 uvicorn app.api.main:app --port 8000
 ```
 
-Open http://127.0.0.1:8000. For UI development run `npm run dev` in web/ (port 3000) next to uvicorn; it proxies /api to port 8000. The Streamlit chatbot (`streamlit run ui/chatbot.py`) stays as a fallback.
+Open http://127.0.0.1:8000 (manual run) or http://127.0.0.1:8010 (auto-start). For UI development run `npm run dev` in web/ (port 3000) next to uvicorn; it proxies /api to port 8000. The Streamlit chatbot (`streamlit run ui/chatbot.py`) stays as a fallback.
+
+## Check scripts
+
+| Command | Purpose |
+|---|---|
+| `python -m tests.verify_state` | Read-only overall check: .env, safety flags, profile.json, .gitignore, health check, preflight |
+| `python -m tests.check_step20` | Lists empty profile fields and resume files containing [TEMP] (no personal values printed) |
+| `python -m tests.check_step24` | Checks the Startup shortcut, port 8010 and recent log errors |
 
 ## Scheduler
 
@@ -150,7 +160,7 @@ Managed keys: GEMINI_API_KEY, GITHUB_TOKEN, SMTP_PASSWORD, IMAP_PASSWORD. Gemini
 
 ## Deployment
 
-The multi-stage Dockerfile builds the Next.js static export (web/out) and serves it together with the FastAPI API (uvicorn, port from $PORT, default 8000). Streamlit is not started; it remains a local fallback. Set environment variables in the host, never in the image. For hosting set APP_PASSWORD, SECRETS_KEY, CANDIDATE_NAME and a Postgres DATABASE_URL. The container disk is temporary. The worker and clip server are local PC components. A live Render deployment is not confirmed yet.
+The multi-stage Dockerfile builds the Next.js static export (web/out) and serves it together with the FastAPI API (uvicorn, port from $PORT, default 8000). Streamlit is not started; it remains a local fallback. Set environment variables in the host, never in the image. For hosting set APP_PASSWORD, SECRETS_KEY, CANDIDATE_NAME and a Postgres DATABASE_URL. The container disk is temporary. The worker and clip server are local PC components. A live Render deployment is not confirmed. Deployment was skipped by decision.
 
 ## Safety rules
 
@@ -236,7 +246,7 @@ New backend data needed: saved_jobs, audit_log, scheduler_runs, conversations an
 | 7 | Automation Center, Integration Health, Audit Logs, Analytics | Verified in browser (Automation, Analytics, Test buttons); scheduler last-run tracking added |
 | 8 | Profile, Settings (key panel), GitHub Assistant, Help | Done (API tests pass; verified in browser) |
 | 9 | Global search, empty and error states, mobile polish | Done (Ctrl+K search, error and 404 pages, empty states, mobile view verified in browser) |
-| 10 | Tests, Docker multi-stage build, final README, deploy verify | In progress: multi-stage Dockerfile written; Docker build and Render deploy not verified |
+| 10 | Tests, Docker multi-stage build, final README, deploy verify | Partly done: tests and README finished; multi-stage Dockerfile written but Docker build and Render deploy were skipped by decision |
 
 Phase log (completed steps are added here):
 - Phase 0: services inventory done. Statuses kept as Queued, NeedsUser, Pending, Applied, Interview, Rejected, Selected for v1.
@@ -255,19 +265,14 @@ Phase log (completed steps are added here):
 
 ## Remaining tasks
 
-Code side:
-1. Done: push script exclude list fixed (web/.next, web/out), private push succeeded (225 files). Push again after the docs update.
-2. Done: run_all_tests includes the account, ops, approvals and phase6b API tests.
-3. Done: docs/ARCHITECTURE.md and docs/DEMO_SCRIPT.md updated (FYP_REPORT is still to do).
+Code side: all done (push script excludes, test runner, ARCHITECTURE and DEMO_SCRIPT docs).
 
-Needs you (browser and real data):
-4. Done: browser tests (search, 404, mobile, all pages) passed.
-5. Real resume and data/profile.json (autopilot refuses while the [TEMP] line is in the resume).
-6. Render deploy: Docker build is not verified yet. Set APP_PASSWORD, SECRETS_KEY, CANDIDATE_NAME, DATABASE_URL, GEMINI_API_KEY, keep all apply flags false, health check path /api/ping.
-7. Run `python -m tests.cleanup_example_jobs`, then take screenshots (docs/SCREENSHOTS_CHECKLIST.md).
-8. FYP report (Word): name, roll number, supervisor, tool count 43, screenshots, final PDF, mention the new web UI.
+Needs you (real data):
+1. Real resume and data/profile.json: upload a real text-based PDF or DOCX, remove data/uploads/my_resume_temp.pdf. Autopilot refuses while the [TEMP] line is in the resume. Check with `python -m tests.check_step20`.
+2. Personal data scan and final private push: `python -m tests.personal_scan`, then `python -m tests.test_github_push`.
+3. Later, stays unverified until tested on real data: email monitor, career-page apply, autopilot real submit, LinkedIn/Rozee/Mustakbil parsers.
 
-Later (stays unverified until tested on real data): email monitor, career-page apply, autopilot real submit, LinkedIn/Rozee/Mustakbil parsers.
+Skipped by decision: Docker build and Render deploy, screenshots, FYP Word report.
 
 ## Repository structure
 
@@ -293,3 +298,73 @@ jobpilot-ai/
 |-- requirements.txt
 `-- README.md
 ```
+
+## Final steps plan (step 18 onward)
+
+Each step is done in order and tested before the next one starts.
+
+| Step | Work | Test | Status |
+|---|---|---|---|
+| 18 | `.env.example`, `tests/preflight.py`, this plan | `python -m tests.preflight local` | Done |
+| 19 | Fix the failed health-check item | `python -m tests.health_check` | Done (all OK) |
+| 20 | Real resume and `data/profile.json` (remove the `[TEMP]` line) | Autopilot refuses until done | To do |
+| 21 | Docker build and Render deploy | - | Skipped (decided not to do) |
+| 22 | Cleanup example jobs, screenshots, FYP report (Word) | - | Skipped (decided not to do) |
+| 23 | Personal data scan and final private GitHub push | `python -m tests.personal_scan`, `python -m tests.test_github_push` | To do |
+
+Preflight: `python -m tests.preflight local` checks the safety flags, `.gitignore` and required files. `python -m tests.preflight online` also requires APP_PASSWORD, SECRETS_KEY, CANDIDATE_NAME and a Postgres DATABASE_URL.
+
+## Auto-start on PC login (step 24)
+
+`scripts/run_jobpilot.ps1` starts the API + web UI (http://127.0.0.1:8010) and the scheduler hidden in the background and restarts them if they crash. Logs are in `logs/` (supervisor.log, api.*.log, scheduler.*.log).
+
+| Command | Purpose |
+|---|---|
+| `.\scripts\install_autostart.ps1` | Adds a Startup shortcut so JobPilot starts when you log in to Windows |
+| `.\scripts\stop_jobpilot.ps1` | Stops the supervisor, API and scheduler |
+| `.\scripts\set_env.ps1 -Key NAME -Value value` | Safely sets a value in .env (keeps existing values unless -Force) |
+| `python -m tests.email_diag 20` | Checks IMAP login and the last 20 emails for decode problems; add `smtp` to send a test email |
+
+Notes: it starts after you log in, not before. Scheduled jobs only run while the PC is on and awake. If the web page is blank, run `npm run build` once inside `web/`. Stop manual uvicorn or scheduler terminals first so ports and jobs are not doubled. Do not change SECRETS_KEY after keys were saved in the panel.
+
+## Added steps
+
+| Step | Work | Status |
+|---|---|---|
+| 24 | Auto-start on login with crash restart and logs | Done (API on port 8010 verified, logs clean) |
+| 25 | Email monitor hardening, daily job email check | Done (real-email accuracy not verified yet) |
+| 25b | Failed-job retry, multi-country search | Done |
+
+## Port and missed-job catch-up (steps 24 and 25)
+
+- Auto-start serves JobPilot on **http://127.0.0.1:8010**. Ports 8000 and 8001 are used by other local projects, so JobPilot avoids them. Change it with `.\scripts\run_jobpilot.ps1 -Port NNNN`.
+- `scripts/stop_jobpilot.ps1` only stops processes that belong to this project folder.
+- `.\scripts\install_autostart.ps1 -OpenBrowser` also opens the web page at login.
+- The scheduler now has `coalesce=True` and `misfire_grace_time=3600`, so a job that is only a little late (for example after sleep) still runs.
+- On scheduler start, `catch_up_jobs()` waits 45 seconds, then runs today's daily jobs that were missed while the PC was off (checked via the `scheduler_runs` table, one run per job per day). Disable with `CATCHUP_ENABLED=false` in `.env`.
+- The earlier gap (a failed job counted as run for the day) was fixed in step 25b.
+
+## Email monitor hardening (step 25)
+
+`app/services/email_monitor.py` was rewritten (old copy: `email_monitor.py.bak`, git-ignored).
+
+- Bank, social, newsletter and job-alert senders are skipped before anything is downloaded. A mail must also contain job-application wording before it goes to Gemini. Links are replaced with `<link>` first, so alert and account links never reach the model. Edit `BLOCKED_SENDERS` in the file to add more.
+- Mailbox access is read-only (`BODY.PEEK`), so nothing is marked as read. Read emails are scanned too now (processed Message-IDs are skipped), so a mail opened on your phone is not missed. Use `fetch_unread_emails(include_read=False)` to go back to unread only.
+- One bad email can no longer stop the whole run: unknown charsets, HTML-only bodies, a missing Message-ID and odd Gemini answers are handled per email.
+- A mail that fails permanently 3 times is given up (`data/email_failures.json`). Gemini busy or quota errors (503/429) are not counted; after two in a row the run stops and tries again in 30 minutes.
+- Test: `python -m tests.test_email_filter`
+
+## Failed-job retry and search countries (step 25b)
+
+- Daily jobs now re-raise their errors after printing them, so `scheduler_runs` records `raised` instead of `ran`.
+- `run_missed_jobs()` runs 45 seconds after scheduler start and then every 60 minutes (job `retry_missed`). It runs today's daily jobs that were missed or failed, at most 3 tries per job per day, never two at once, and waits 45 minutes after a job's scheduled time so it does not collide with the normal run. `CATCHUP_ENABLED=false` turns it off.
+- `SEARCH_COUNTRY` accepts several Indeed countries separated by commas (example: `United Arab Emirates,Saudi Arabia,Qatar`). One country failing does not stop the others. Check names with `python -m tests.check_search_settings`.
+- Tests: `python -m tests.test_scheduler_catchup`, `python -m tests.test_email_filter`.
+
+## Final status (2026-11-21)
+
+- Done: steps 1 to 19, 24, 25 and 25b; FastAPI + Next.js web UI (phases 0 to 9); tests and preflight pass; all safety flags are off.
+- Auto-start verified: JobPilot serves at http://127.0.0.1:8010 and logs are clean.
+- Pending: real resume (step 20) and final private push (step 23).
+- Not verified on real data: email monitor, career-page apply, autopilot, LinkedIn/Rozee/Mustakbil parsers.
+- Skipped by decision: Render/Docker deploy, screenshots, FYP report.

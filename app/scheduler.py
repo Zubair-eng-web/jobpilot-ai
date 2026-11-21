@@ -31,6 +31,7 @@ def daily_report_job():
         print("[scheduler] daily report bhej di")
     except Exception as e:
         print(f"[scheduler] daily report fail: {e}")
+        raise
 
 
 def job_search_job():
@@ -39,12 +40,13 @@ def job_search_job():
         total_new = 0
         term = os.getenv("SEARCH_TERM", "").strip()
         if term:
-            found = job_search.search_and_save(
-                term,
-                os.getenv("SEARCH_LOCATION", ""),
-                country=os.getenv("SEARCH_COUNTRY", "USA"),
-            )
-            total_new += found["new"]
+            countries = [c.strip() for c in os.getenv("SEARCH_COUNTRY", "USA").split(",") if c.strip()] or ["USA"]
+            for country in countries:
+                try:
+                    found = job_search.search_and_save(term, os.getenv("SEARCH_LOCATION", ""), country=country)
+                    total_new += found["new"]
+                except Exception as e:
+                    print(f"[scheduler] search {country} fail: {e}")
         discovered = discovery.discover_all()
         total_new += discovered.get("new", 0)
 
@@ -76,6 +78,7 @@ def job_search_job():
             )
     except Exception as e:
         print(f"[scheduler] job search fail: {e}")
+        raise
 
 
 def github_digest_job():
@@ -88,6 +91,7 @@ def github_digest_job():
         print("[scheduler] github:", github_digest.send_digest())
     except Exception as e:
         print(f"[scheduler] github digest fail: {e}")
+        raise
 
 
 def alert_reader_job():
@@ -101,6 +105,7 @@ def alert_reader_job():
         print(f"[scheduler] alerts: new={res['new']} saved={res['saved']} notified={res['notified']}")
     except Exception as e:
         print(f"[scheduler] alert reader fail: {e}")
+        raise
 
 
 def expiry_scan_job():
@@ -121,6 +126,7 @@ def expiry_scan_job():
             )
     except Exception as e:
         print(f"[scheduler] expiry scan fail: {e}")
+        raise
 
 
 def followup_reminder_job():
@@ -140,6 +146,7 @@ def followup_reminder_job():
             )
     except Exception as e:
         print(f"[scheduler] followup reminder fail: {e}")
+        raise
 
 
 def _track(job_id, func):
@@ -179,7 +186,8 @@ def _track(job_id, func):
 
 def build_scheduler(blocking=False):
     init_db()
-    scheduler = BlockingScheduler() if blocking else BackgroundScheduler()
+    defaults = {"coalesce": True, "misfire_grace_time": 3600}
+    scheduler = BlockingScheduler(job_defaults=defaults) if blocking else BackgroundScheduler(job_defaults=defaults)
     _orig_add = scheduler.add_job
 
     def _add(func, *a, **kw):
@@ -211,12 +219,92 @@ def build_scheduler(blocking=False):
         followup_reminder_job, "cron",
         day_of_week="mon", hour=int(os.getenv("FOLLOWUP_HOUR", "10")), minute=0, id="followup_reminder",
     )
+    scheduler.add_job(run_missed_jobs, "interval", minutes=60, id="retry_missed", kwargs={"grace_minutes": 45})
     return scheduler
+
+
+import threading
+
+_ATTEMPTS = {}
+_MISSED_LOCK = threading.Lock()
+
+
+def _last_run(job_id):
+    """scheduler_runs table se (aakhri run local time mein, status). Na mile to (None, None)."""
+    from datetime import datetime
+
+    from sqlalchemy import text
+
+    from app.database import engine
+
+    try:
+        with engine.begin() as c:
+            row = c.execute(
+                text("SELECT last_run, status FROM scheduler_runs WHERE job_id=:j"), {"j": job_id}
+            ).fetchone()
+        if row and row[0]:
+            return datetime.fromisoformat(row[0]).astimezone(), row[1]
+    except Exception:
+        pass
+    return None, None
+
+
+def run_missed_jobs(grace_minutes=0, startup_delay=0):
+    """Aaj ki jo daily jobs miss ya fail hui hain unhein chalata hai (din mein 3 koshish tak).
+
+    Start par (PC band tha) aur har ghante (koi job fail hui) chalta hai.
+    CATCHUP_ENABLED=false se band hota hai.
+    """
+    import time
+    from datetime import datetime, timedelta
+
+    if os.getenv("CATCHUP_ENABLED", "true").strip().lower() in ("false", "0", "no"):
+        return
+    if startup_delay:
+        time.sleep(startup_delay)
+    if not _MISSED_LOCK.acquire(blocking=False):
+        return
+    try:
+        now = datetime.now().astimezone()
+        plan = [
+            ("expiry_scan", expiry_scan_job, int(os.getenv("EXPIRY_HOUR", "6")), 30, None),
+            ("job_search", job_search_job, int(os.getenv("SEARCH_HOUR", "7")), 0, None),
+            ("alert_reader", alert_reader_job, int(os.getenv("ALERT_HOUR", "7")), 30, None),
+            ("daily_report", daily_report_job, int(os.getenv("REPORT_HOUR", "8")), 0, None),
+            ("github_digest", github_digest_job, int(os.getenv("GITHUB_DIGEST_HOUR", "9")), 0, None),
+            ("followup_reminder", followup_reminder_job, int(os.getenv("FOLLOWUP_HOUR", "10")), 0, 0),
+        ]
+        ran_any = False
+        for job_id, func, hour, minute, weekday in plan:
+            if weekday is not None and now.weekday() != weekday:
+                continue
+            due = now.replace(hour=hour, minute=minute, second=0, microsecond=0) + timedelta(minutes=grace_minutes)
+            if now < due:
+                continue
+            last, status = _last_run(job_id)
+            if last is not None and last.date() >= now.date() and status != "raised":
+                continue
+            key = (job_id, now.date().isoformat())
+            if _ATTEMPTS.get(key, 0) >= 3:
+                continue
+            _ATTEMPTS[key] = _ATTEMPTS.get(key, 0) + 1
+            ran_any = True
+            print(f"[scheduler] catch-up: {job_id} aaj miss/fail thi, koshish {_ATTEMPTS[key]}/3")
+            try:
+                _track(job_id, func)()
+            except Exception as e:
+                print(f"[scheduler] catch-up {job_id} fail: {e}")
+            time.sleep(20)
+        if ran_any:
+            print("[scheduler] catch-up complete")
+    finally:
+        _MISSED_LOCK.release()
 
 
 if __name__ == "__main__":
     s = build_scheduler(blocking=True)
     print("Scheduler chal raha hai. Band karne ke liye Ctrl+C.")
+    threading.Thread(target=run_missed_jobs, kwargs={"startup_delay": 45}, daemon=True).start()
     try:
         s.start()
     except (KeyboardInterrupt, SystemExit):
